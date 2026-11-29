@@ -9,7 +9,7 @@ import { errorText, useToast } from '../lib/toast';
 import { listStamp, relative, when } from '../lib/format';
 import { Icon } from '../components/Icon';
 import { TaskRow } from '../components/TaskRow';
-import { Avatar, Button, Empty, ErrorState, Field, Loading, Tag, TextInput, Toggle, TopBar } from '../components/ui';
+import { Avatar, Button, Empty, ErrorState, Field, Loading, PageHead, SectionTitle, Tag, TextInput, Toggle, TopBar } from '../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../api';
 
@@ -22,16 +22,17 @@ export function Tasks() {
   }, [q.data, now]);
   return (
     <>
-      <TopBar back={false} title="My tasks" subtitle={q.data ? `${q.data.length} to do` : undefined} />
-      <div className="page"><div className="container" style={{ paddingTop: 12 }}>
+      <TopBar back={false} title="My tasks" />
+      <div className="page"><div className="container">
+        <PageHead title="My tasks" description={q.data ? (q.data.length ? `${q.data.length} to do, grouped by event.` : undefined) : undefined} />
         {q.isLoading ? <Loading rows={4} /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : byEvent.length === 0 ? (
-          <Empty icon="tasks" title="You're all caught up 🎉">Tasks you claim for upcoming events show up here with their deadlines.</Empty>
+          <Empty icon="tasks" title="You're all caught up">Tasks you claim for upcoming events show up here with their deadlines.</Empty>
         ) : byEvent.map(({ event, tasks }) => {
           const soon = Date.parse(event.startsAt) - now < 24 * 3_600_000;
           return (
-            <section key={event.id} className="card" style={{ marginBottom: 12 }} aria-label={event.name}>
-              <Link to={`/events/${event.id}`} className="row" style={{ color: 'inherit' }}>
-                <div className="grow"><div className="strong">{event.name}</div><div className="small muted"><Icon name="clock" size={13} /> Due before {when(event.startsAt)}</div></div>
+            <section key={event.id} className="section" aria-label={event.name}>
+              <Link to={`/events/${event.id}`} className="row" style={{ marginBottom: 4 }}>
+                <div className="grow"><div className="strong">{event.name}</div><div className="small muted">Due before {when(event.startsAt)}</div></div>
                 <Tag tone={soon ? 'warn' : undefined}>{Date.parse(event.startsAt) > now ? relative(event.startsAt, now) : 'Happening now'}</Tag>
               </Link>
               {tasks.map((t) => <TaskRow key={t.id} task={t} />)}
@@ -46,33 +47,31 @@ export function Tasks() {
 const ICON: Record<Notification['type'], string> = { group_invite: 'users', new_event: 'calendar', event_reminder: 'clock', task_reminder: 'tasks', event_updated: 'sync', event_cancelled: 'close', event_min_met: 'check', smart_reminder: 'bell' };
 
 export function Notifications() {
-  const [tab, setTab] = useState<'list' | 'settings'>('list'); const nav = useNavigate(); const qc = useQueryClient();
+  const nav = useNavigate(); const qc = useQueryClient();
   const q = useNotifications();
   const read = useMutation({ mutationFn: (id: string) => api.notifications.markRead(id), onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const all = useMutation({ mutationFn: api.notifications.markAllRead, onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const open = (n: Notification) => { if (!n.readAt) read.mutate(n.id); if (n.eventId) nav(`/events/${n.eventId}`); else if (n.groupId) nav(`/groups/${n.groupId}`); };
   return (
     <>
-      <TopBar back={false} title="Alerts" right={tab === 'list' && (q.data?.unreadCount ?? 0) > 0 ? <Button small variant="ghost" style={{ color: 'inherit' }} onClick={() => all.mutate()}>Mark all read</Button> : undefined} />
+      <TopBar back={false} title="Alerts" />
       <div className="page">
-        <div className="container" style={{ paddingTop: 12 }}>
-          <div className="chips" role="tablist" aria-label="Alerts view" style={{ marginBottom: 12 }}>
-            <button role="tab" aria-selected={tab === 'list'} className={`chip ${tab === 'list' ? 'sel' : ''}`} onClick={() => setTab('list')}>Notifications{q.data?.unreadCount ? ` (${q.data.unreadCount})` : ''}</button>
-            <button role="tab" aria-selected={tab === 'settings'} className={`chip ${tab === 'settings' ? 'sel' : ''}`} onClick={() => setTab('settings')}>Reminders & settings</button>
-          </div>
-          {tab === 'list' ? (q.isLoading ? <Loading rows={4} /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data!.notifications.length === 0 ? (
+        <div className="container">
+          <PageHead title="Alerts" actions={<>{(q.data?.unreadCount ?? 0) > 0 && <Button small variant="secondary" onClick={() => all.mutate()}>Mark all read</Button>}<Link to="/settings" className="btn small ghost"><Icon name="settings" size={16} />Reminder settings</Link></>} />
+          {(q.isLoading ? <Loading rows={4} /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data!.notifications.length === 0 ? (
             <Empty icon="bell" title="No notifications yet">Reminders, event updates and invitations will appear here.</Empty>
           ) : (
-            <div className="list card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="rows">
               {q.data!.notifications.map((n) => (
-                <button key={n.id} className="item" onClick={() => open(n)} style={n.readAt ? undefined : { background: 'var(--brand-soft)' }}>
-                  <span className="avatar" style={{ width: 40, height: 40, background: 'var(--surface-2)', color: 'var(--brand)' }}><Icon name={ICON[n.type] ?? 'bell'} size={20} /></span>
-                  <div className="grow"><div className="strong ellipsis" style={{ fontWeight: n.readAt ? 500 : 700 }}>{n.title}</div><div className="small muted">{n.body}</div></div>
-                  <span className="tiny muted">{listStamp(n.createdAt)}</span>
+                <button key={n.id} className={`rowlink ${n.readAt ? '' : 'unread'}`} onClick={() => open(n)} style={{ alignItems: 'flex-start' }}>
+                  <span className="muted" style={{ marginTop: 1 }}><Icon name={ICON[n.type] ?? 'bell'} size={18} /></span>
+                  <div className="grow"><div className="ttl">{n.title}</div><div className="small muted">{n.body}</div></div>
+                  <span className="tiny faint" style={{ whiteSpace: 'nowrap' }}>{listStamp(n.createdAt)}</span>
+                  {!n.readAt && <span className="unread-dot" aria-label="Unread" style={{ marginTop: 6 }} />}
                 </button>
               ))}
             </div>
-          )) : <Settings />}
+          ))}
         </div>
       </div>
     </>
@@ -101,11 +100,11 @@ function Settings() {
   const p = q.data!;
   return (
     <div className="stack">
-      <div className="card" style={{ padding: 0 }}>
-        <div className="pref"><Icon name="bell" /><div className="grow"><div className="strong">Push notifications</div><div className="small muted">On your phone or browser</div></div><Toggle label="Push notifications" checked={p.pushEnabled} onChange={(v) => m.mutate({ pushEnabled: v })} /></div>
-        <div className="pref" style={{ borderTop: '1px solid var(--line)' }}><Icon name="mail" /><div className="grow"><div className="strong">Email reminders</div><div className="small muted">Reminders and changes by email</div></div><Toggle label="Email reminders" checked={p.emailEnabled} onChange={(v) => m.mutate({ emailEnabled: v })} /></div>
+      <div className="box">
+        <div className="pref"><Icon name="bell" size={18} /><div className="grow"><div className="strong">Push notifications</div><div className="small muted">On your phone or browser</div></div><Toggle label="Push notifications" checked={p.pushEnabled} onChange={(v) => m.mutate({ pushEnabled: v })} /></div>
+        <div className="pref" style={{ borderTop: '1px solid var(--line)' }}><Icon name="mail" size={18} /><div className="grow"><div className="strong">Email reminders</div><div className="small muted">Reminders and changes by email</div></div><Toggle label="Email reminders" checked={p.emailEnabled} onChange={(v) => m.mutate({ emailEnabled: v })} /></div>
       </div>
-      <div className="card" style={{ padding: 0 }}>
+      <div className="box">
         {ROWS.map((r, i) => (
           <div key={r.key} className="pref" style={i ? { borderTop: '1px solid var(--line)' } : undefined}>
             <div className="grow"><div className="strong">{r.title} {r.beta && <Tag tone="brand">Beta</Tag>}</div><div className="small muted">{r.desc}</div></div>
@@ -113,13 +112,13 @@ function Settings() {
           </div>
         ))}
       </div>
-      <div className="card pref" style={{ padding: '12px 16px' }}>
+      <div className="box pref">
         <div className="grow"><label htmlFor="lead" className="strong">Remind me before events</label><div className="small muted">How early the "coming up" reminder arrives</div></div>
         <select id="lead" className="select" style={{ width: 'auto' }} value={p.reminderLeadHours} onChange={(e) => m.mutate({ reminderLeadHours: Number(e.target.value) })}>
           {[1, 3, 6, 12, 24, 48, 72].concat(p.reminderLeadHours && ![1, 3, 6, 12, 24, 48, 72].includes(p.reminderLeadHours) ? [p.reminderLeadHours] : []).sort((a, b) => a - b).map((h) => <option key={h} value={h}>{h < 24 ? `${h} hour${h > 1 ? 's' : ''}` : `${h / 24 >= 1 && h % 24 === 0 ? `${h / 24} day${h > 24 ? 's' : ''}` : `${h} hours`}`}</option>)}
         </select>
       </div>
-      <p className="hint">Smart reminders are in beta – tell us if they feel too chatty or not helpful enough.</p>
+      <p className="hint">Smart reminders are in beta. Tell us if they feel too chatty or not helpful enough.</p>
     </div>
   );
 }
@@ -139,11 +138,11 @@ export function Profile() {
   return (
     <>
       <TopBar back={false} title="Profile" />
-      <div className="page"><div className="container stack" style={{ paddingTop: 16, gap: 16 }}>
-        <div className="card row"><Avatar name={me.displayName} size={64} /><div className="grow"><div className="strong" style={{ fontSize: '1.15rem' }}>{me.displayName}</div><div className="small muted">{me.email ?? ''}</div></div><Tag tone={isGuest ? 'warn' : 'brand'}>{isGuest ? 'Guest' : 'Member'}</Tag></div>
+      <div className="page"><div className="container stack" style={{ gap: 24 }}>
+        <div className="row" style={{ gap: 16, paddingTop: 32 }}><Avatar name={me.displayName} size={56} /><div className="grow"><h1 style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-.02em', lineHeight: 1.2 }}>{me.displayName}</h1><div className="muted">{me.email ?? ''}</div></div><Tag tone={isGuest ? 'warn' : 'brand'}>{isGuest ? 'Guest' : 'Member'}</Tag></div>
         {isGuest && (
-          <form className="card stack" onSubmit={upgrade} noValidate aria-label="Create an account">
-            <div><h2 style={{ fontSize: '1.1rem' }}>Create an account</h2><p className="small muted">Keep your groups, RSVPs and tasks – and unlock creating groups and events. Nothing you've done as a guest is lost.</p></div>
+          <form className="box pad stack" onSubmit={upgrade} noValidate aria-label="Create an account">
+            <div><h2 style={{ fontSize: 16 }}>Create an account</h2><p className="small muted">Keep your groups, RSVPs and tasks, and start creating groups and events. Nothing you've done as a guest is lost.</p></div>
             {errs.form && <div className="banner" role="alert">{errs.form}</div>}
             <Field label="Your name" error={errs.displayName}>{(id, bad) => <TextInput id={id} value={f.displayName} invalid={bad} onChange={(e) => setF({ ...f, displayName: e.target.value })} />}</Field>
             <Field label="Email" hint="The address you were invited with">{(id) => <TextInput id={id} type="email" value={f.email} readOnly disabled />}</Field>
@@ -151,11 +150,10 @@ export function Profile() {
             <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</Button>
           </form>
         )}
-        <div className="list card" style={{ padding: 0, overflow: 'hidden' }}>
-          <Link className="item" to="/notifications"><Icon name="bell" /><span className="grow">Notifications & smart reminders</span><Icon name="chevron" size={18} /></Link>
-          <Link className="item" to="/integrations"><Icon name="sync" /><span className="grow">Calendar, to-dos & messaging</span><Tag>Preview</Tag><Icon name="chevron" size={18} /></Link>
+        <div className="box list mobile-only">
+          <Link className="item" to="/settings"><Icon name="settings" size={18} /><span className="grow">Settings</span><Icon name="chevron" size={16} /></Link>
         </div>
-        <Button variant="secondary" onClick={() => signOut()}><Icon name="logout" size={18} /> Sign out</Button>
+        <div><Button variant="secondary" onClick={() => signOut()}><Icon name="logout" size={16} />Sign out</Button></div>
       </div></div>
     </>
   );
@@ -174,13 +172,37 @@ export function Integrations() {
   return (
     <>
       <TopBar title="Connections" />
-      <div className="page"><div className="container stack" style={{ paddingTop: 16 }}>
-        <div className="banner info" style={{ borderRadius: 12 }}>These are previews of upcoming integrations. Nothing is connected yet.</div>
+      <div className="page"><div className="container stack">
+        <PageHead title="Connections" description="Previews of upcoming integrations. Nothing is connected yet." />
+        <div className="box list">
         {items.map((i) => (
-          <div key={i.k} className="card row"><span className="avatar" style={{ width: 44, height: 44, background: 'var(--brand-soft)', color: 'var(--brand)' }}><Icon name={i.icon} /></span>
+          <div key={i.k} className="pref"><Icon name={i.icon} size={18} />
             <div className="grow"><div className="strong">{i.title}</div><div className="small muted">{i.desc}</div></div>
-            <Toggle label={i.title} checked={!!on[i.k]} onChange={(v) => { setOn({ ...on, [i.k]: v }); toast(v ? `${i.title}: coming soon – we'll let you know` : `${i.title} off`); }} /></div>
+            <Toggle label={i.title} checked={!!on[i.k]} onChange={(v) => { setOn({ ...on, [i.k]: v }); toast(v ? `${i.title} is coming soon. We'll let you know.` : `${i.title} off`); }} /></div>
         ))}
+        </div>
+      </div></div>
+    </>
+  );
+}
+
+/** Everything configurable in one place: notifications, reminders and connections. */
+export function SettingsPage() {
+  return (
+    <>
+      <TopBar back={false} title="Settings" />
+      <div className="page"><div className="container">
+        <PageHead title="Settings" />
+        <section aria-labelledby="st-n">
+          <SectionTitle id="st-n">Notifications & reminders</SectionTitle>
+          <Settings />
+        </section>
+        <section className="section" aria-labelledby="st-c">
+          <SectionTitle id="st-c">Connections</SectionTitle>
+          <div className="box list">
+            <Link className="item" to="/integrations"><Icon name="sync" size={18} /><span className="grow">Calendar, to-dos & messaging</span><Tag>Preview</Tag><Icon name="chevron" size={16} /></Link>
+          </div>
+        </section>
       </div></div>
     </>
   );

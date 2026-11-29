@@ -42,7 +42,8 @@ export function relative(iso: string, nowMs = Date.now()) {
 
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
 
-const PALETTE = ['#d6336c', '#7048e8', '#1c7ed6', '#0b7285', '#2b8a3e', '#e67700', '#c92a2a', '#5f3dc4'];
+// Notion's muted text colours: readable on their own soft tint in light and dark mode.
+const PALETTE = ['#c4554d', '#cc782f', '#b58a2e', '#548164', '#487ca5', '#8a67ab', '#b35488', '#976d57'];
 export const colorFor = (key: string) => {
   let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length]!;

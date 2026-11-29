@@ -119,7 +119,7 @@ const step = async (name, fn) => { try { await fn(); console.log('  ✓', name);
   await m.screenshot({ path: `${SHOTS}/m-map.png` });
   await step('notifications + smart reminder controls', async () => {
     await m.goto(BASE + '/notifications'); await m.getByText('Book swap picnic is on!').waitFor();
-    await m.getByRole('tab', { name: /Reminders & settings/ }).click();
+    await m.goto(BASE + '/settings');
     const sw = m.getByRole('switch', { name: 'Smart reminders' }); await sw.waitFor(); assert.equal(await sw.isChecked(), true);
     await sw.uncheck(); await m.waitForTimeout(250); assert.equal(await sw.isChecked(), false);
     await m.getByText('Beta').first().waitFor();

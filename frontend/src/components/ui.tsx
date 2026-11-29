@@ -6,24 +6,27 @@ import { colorFor, initials } from '../lib/format';
 export function Button({ variant, small, block, className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'secondary' | 'ghost' | 'danger' | 'joined'; small?: boolean; block?: boolean }) {
   return <button {...p} className={`btn ${variant ?? ''} ${small ? 'small' : ''} ${block ? 'block' : ''} ${className}`} />;
 }
-export function IconButton({ icon, label, badge, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: string; label: string; badge?: boolean }) {
-  return <button {...p} className={`iconbtn ${p.className ?? ''}`} aria-label={label} title={label}><Icon name={icon} />{badge && <span className="badge dot" />}</button>;
+export function IconButton({ icon, label, badge, size = 18, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: string; label: string; badge?: boolean; size?: number }) {
+  return <button type="button" {...p} className={`iconbtn ${p.className ?? ''}`} aria-label={label} title={label}><Icon name={icon} size={size} />{badge && <span className="badge dot" />}</button>;
 }
 
-export function Avatar({ name, src, size = 48 }: { name: string; src?: string | null; size?: number }) {
+/** People are circles; groups are rounded squares (like Notion workspaces/pages). Initials sit on a soft tint of the person's colour. */
+export function Avatar({ name, src, size = 32, square = false }: { name: string; src?: string | null; size?: number; square?: boolean }) {
+  const c = colorFor(name);
   return (
-    <span className="avatar" role="img" aria-label={name} style={{ width: size, height: size, fontSize: size * 0.38, backgroundColor: src ? 'var(--surface-2)' : colorFor(name), backgroundImage: src ? `url(${src})` : undefined }}>
+    <span className={`avatar ${square ? 'square' : ''}`} role="img" aria-label={name}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.42), color: c, backgroundColor: src ? 'var(--surface-2)' : `color-mix(in srgb, ${c} 18%, var(--bg))`, backgroundImage: src ? `url(${src})` : undefined }}>
       {!src && initials(name)}
     </span>
   );
 }
-export function GroupAvatar({ name, src, size = 52 }: { name: string; src?: string | null; size?: number }) {
-  return <Avatar name={name} src={src} size={size} />;
+export function GroupAvatar({ name, src, size = 32 }: { name: string; src?: string | null; size?: number }) {
+  return <Avatar name={name} src={src} size={size} square />;
 }
 
 export function Badge({ n }: { n: number }) { return n > 0 ? <span className="badge" aria-label={`${n} unread`}>{n > 99 ? '99+' : n}</span> : null; }
 
-export function Tag({ tone, children }: { tone?: 'ok' | 'warn' | 'brand' | 'danger'; children: ReactNode }) { return <span className={`pill-tag ${tone ?? ''}`}>{children}</span>; }
+export function Tag({ tone, children }: { tone?: 'ok' | 'warn' | 'brand' | 'danger'; children: ReactNode }) { return <span className={`tag ${tone ?? ''}`}>{children}</span>; }
 
 export function Field({ label, error, hint, children }: { label: string; error?: string | null; hint?: string; children: (id: string, invalid: boolean) => ReactNode }) {
   const id = useId();
@@ -55,28 +58,28 @@ export function Stepper({ value, onChange, min = 1, max = 999, label }: { value:
 }
 
 export function Progress({ value, max, ok }: { value: number; max: number; ok?: boolean }) {
-  return <div className={`progress ${ok ? 'ok' : ''}`} role="progressbar" aria-valuenow={value} aria-valuemax={max}><i style={{ width: `${Math.min(100, (value / Math.max(1, max)) * 100)}%` }} /></div>;
+  return <div className={`meter ${ok ? 'ok' : ''}`} role="progressbar" aria-valuenow={value} aria-valuemax={max}><i style={{ width: `${Math.min(100, (value / Math.max(1, max)) * 100)}%` }} /></div>;
 }
 
 export function Spinner({ label = 'Loading' }: { label?: string }) { return <div className="spinner" role="status" aria-label={label} />; }
 export function Loading({ rows = 4 }: { rows?: number }) {
   return (
-    <div aria-busy="true" aria-label="Loading" style={{ padding: 16, display: 'grid', gap: 14 }}>
+    <div aria-busy="true" aria-label="Loading" style={{ padding: '12px 0', display: 'grid', gap: 16 }}>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="row"><div className="skel" style={{ width: 48, height: 48, borderRadius: '50%' }} /><div className="grow" style={{ display: 'grid', gap: 8 }}><div className="skel" style={{ height: 14, width: '55%' }} /><div className="skel" style={{ height: 12, width: '85%' }} /></div></div>
+        <div key={i} className="row" style={{ gap: 12 }}><div className="skel" style={{ width: 32, height: 32, borderRadius: 8 }} /><div className="grow" style={{ display: 'grid', gap: 8 }}><div className="skel" style={{ height: 12, width: '45%' }} /><div className="skel" style={{ height: 10, width: '75%' }} /></div></div>
       ))}
     </div>
   );
 }
 export function Empty({ icon = 'chat', title, children, action }: { icon?: string; title: string; children?: ReactNode; action?: ReactNode }) {
-  return <div className="empty"><div className="ic"><Icon name={icon} size={30} /></div><h2 style={{ fontSize: '1.05rem', color: 'var(--text)' }}>{title}</h2>{children && <p className="small">{children}</p>}{action}</div>;
+  return <div className="empty"><div className="ic"><Icon name={icon} size={28} /></div><h2>{title}</h2>{children && <p className="small">{children}</p>}{action}</div>;
 }
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
     <div className="empty" role="alert">
-      <div className="ic" style={{ color: 'var(--danger)' }}><Icon name="close" size={30} /></div>
-      <h2 style={{ fontSize: '1.05rem', color: 'var(--text)' }}>Couldn't load this</h2>
-      <p className="small">{error instanceof Error ? error.message : 'Something went wrong.'}</p>
+      <div className="ic" style={{ color: 'var(--red)' }}><Icon name="close" size={28} /></div>
+      <h2>Couldn't load this</h2>
+      <p className="small">{error instanceof Error ? error.message : 'Something went wrong. Check your connection and try again.'}</p>
       {onRetry && <Button variant="secondary" small onClick={onRetry}>Try again</Button>}
     </div>
   );
@@ -90,23 +93,44 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="sheet-back" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <div className="grab" />
-        <div className="row" style={{ marginBottom: 8 }}><h2 className="grow" style={{ fontSize: '1.1rem' }}>{title}</h2><IconButton icon="close" label="Close" onClick={onClose} /></div>
+        <div className="row" style={{ marginBottom: 12 }}><h2 className="grow">{title}</h2><IconButton icon="close" label="Close" onClick={onClose} /></div>
         {children}
       </div>
     </div>
   );
 }
 
+/** Slim header row above a page (breadcrumb-style title, actions on the right). */
 export function TopBar({ title, subtitle, back = true, right, onTitleClick }: { title: ReactNode; subtitle?: ReactNode; back?: boolean | string; right?: ReactNode; onTitleClick?: () => void }) {
   const nav = useNavigate();
   return (
     <header className="topbar">
       {back && <IconButton icon="back" label="Back" onClick={() => (typeof back === 'string' ? nav(back) : window.history.length > 1 ? nav(-1) : nav('/'))} />}
-      <div className="titles" onClick={onTitleClick} style={onTitleClick ? { cursor: 'pointer' } : undefined}>
-        <h1 className="ellipsis">{title}</h1>{subtitle && <div className="sub ellipsis">{subtitle}</div>}
+      <div className={`titles ${onTitleClick ? 'clickable' : ''}`} onClick={onTitleClick} role={onTitleClick ? 'button' : undefined} tabIndex={onTitleClick ? 0 : undefined}
+        onKeyDown={onTitleClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTitleClick(); } } : undefined}>
+        <h1 className="ellipsis">{title}</h1>{subtitle && <span className="sub ellipsis">{subtitle}</span>}
       </div>
-      {right}
+      {right && <div className="actions">{right}</div>}
     </header>
   );
+}
+
+/** Big page title, like the title of a Notion page. */
+export function PageHead({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="pagehead">
+      <div className="grow"><h1>{title}</h1>{description && <p>{description}</p>}</div>
+      {actions && <div className="actions">{actions}</div>}
+    </div>
+  );
+}
+
+export function SectionTitle({ id, children, right }: { id?: string; children: ReactNode; right?: ReactNode }) {
+  return <h2 id={id} className="section-title"><span className="grow">{children}</span>{right}</h2>;
+}
+
+/** Month + day block used to anchor events in lists. */
+export function DateBox({ iso }: { iso: string }) {
+  const d = new Date(iso);
+  return <span className="datebox" aria-hidden="true"><span className="m">{d.toLocaleDateString(undefined, { month: 'short' })}</span><span className="d">{d.getDate()}</span></span>;
 }

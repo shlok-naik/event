@@ -1,2 +1,4 @@
 import { Icon } from './Icon';
-export const Logo = () => <div className="logo" aria-hidden="true"><Icon name="calendar" size={30} /></div>;
+export const Logo = ({ small = false }: { small?: boolean }) => (
+  <div className={`logo ${small ? 'small' : ''}`} aria-hidden="true"><Icon name="calendar" size={small ? 13 : 20} /></div>
+);

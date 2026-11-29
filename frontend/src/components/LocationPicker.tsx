@@ -26,7 +26,7 @@ export function LocationPicker({ value, onChange, id, placeholder = 'Search for 
   if (value) {
     return (
       <div className="stack" style={{ gap: 8 }}>
-        <div className="row card" style={{ padding: 10 }}>
+        <div className="row box" style={{ padding: "8px 10px" }}>
           <Icon name="pin" /><div className="grow"><div className="strong ellipsis">{value.name ?? 'Selected location'}</div>{value.address && <div className="small muted ellipsis">{value.address}</div>}</div>
           <Button type="button" variant="ghost" small onClick={() => onChange(null)}>Change</Button>
         </div>

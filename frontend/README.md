@@ -1,7 +1,8 @@
 # Gather – frontend
 
-Mobile-first React + TypeScript UI (Vite) for the group-based event and messaging app. WhatsApp-inspired:
-groups are the home screen, every group is a chat, and events are interactive messages you can join in one tap.
+Mobile-first React + TypeScript UI (Vite) for the group-based event and messaging app. The look is Notion-inspired:
+neutral greys, one blue accent, a sidebar with a three-icon section switcher (Home / Chats / Events: the active tab shows its
+name), big page titles and property-list event pages. Every group is a chat, and events are interactive blocks you can join in one tap.
 
 ```bash
 cd frontend
@@ -40,7 +41,7 @@ Adapter notes (where the UI and backend differ): the group list fetches the late
 * **Tasks & alerts:** personal task list grouped by event with deadlines, notification list, reminder settings including the **beta smart reminders** toggle.
 * **Lifecycle:** ended events disappear (home, pinned strip, chat cards, task lists) on their own via a clock tick and on server `event.deleted` pushes; old links show "no longer available".
 * **States:** loading skeletons, empty states, error states with retry, toasts, form validation.
-* **Design system:** tokens + components in `src/styles.css`, `src/components/ui.tsx` (Button, Avatar, Tag, Field, Toggle, Stepper, Sheet, TopBar, states). Light/dark automatic. Desktop gets a two-pane layout (chat list left, content right); phones get a bottom nav.
+* **Design system:** tokens (colour, radius, spacing scale) + components in `src/styles.css`, `src/components/ui.tsx` (Button, Avatar, Tag, Field, Toggle, Stepper, Sheet, TopBar, PageHead, SectionTitle, DateBox, states). Light/dark follow the system. Desktop gets a sidebar (search with Ctrl K, section tabs, groups/events list); phones get a bottom tab bar using the same icon-tab pattern.
 
 ## Layout
 

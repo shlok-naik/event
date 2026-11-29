@@ -4,11 +4,11 @@ import { RealtimeBridge } from './lib/realtime';
 import { Shell } from './components/Shell';
 import { Spinner } from './components/ui';
 import { GuestLogin, Join, Login, Signup } from './pages/Auth';
-import { Home } from './pages/Home';
+import { Chats, EventsList, Home } from './pages/Home';
 import { Chat } from './pages/Chat';
 import { GroupInfo, GroupNew, MapPage } from './pages/Groups';
 import { EventNew, EventPage } from './pages/Events';
-import { Integrations, Notifications, Profile, Tasks } from './pages/Me';
+import { Integrations, Notifications, Profile, SettingsPage, Tasks } from './pages/Me';
 import { Empty } from './components/ui';
 
 function Protected() {
@@ -28,10 +28,13 @@ export function App() {
       <Route path="/guest-login" element={<GuestLogin />} />
       <Route element={<Protected />}>
         <Route index element={<Home />} />
+        <Route path="chats" element={<Chats />} />
+        <Route path="events" element={<EventsList />} />
         <Route path="map" element={<MapPage />} />
         <Route path="tasks" element={<Tasks />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="me" element={<Profile />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="integrations" element={<Integrations />} />
         <Route path="groups/new" element={<GroupNew />} />
         <Route path="groups/:id" element={<Chat />} />

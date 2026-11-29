@@ -33,19 +33,25 @@ export function Login() {
   return (
     <div className="center-screen">
       <form className="auth-card" onSubmit={submit} noValidate aria-labelledby="t">
-        <Logo /><div><h1 id="t" style={{ fontSize: '1.5rem' }}>Welcome back</h1><p className="muted">Sign in to see your groups and events.</p></div>
-        {errs.form && <div className="banner" role="alert">{errs.form}</div>}
+        <Logo /><div><h1 id="t">Welcome back</h1><p className="muted">Sign in to see your groups and events.</p></div>
+        {errs.form && <div className="banner danger" role="alert">{errs.form}</div>}
         <Field label="Email" error={errs.email}>{(id, bad) => <TextInput id={id} type="email" autoComplete="email" inputMode="email" value={email} invalid={bad} onChange={(e) => setEmail(e.target.value)} autoFocus />}</Field>
         <Field label="Password" error={errs.password}>{(id, bad) => <TextInput id={id} type="password" autoComplete="current-password" value={password} invalid={bad} onChange={(e) => setPassword(e.target.value)} />}</Field>
         <Button type="submit" disabled={busy} block>{busy ? 'Signing in…' : 'Sign in'}</Button>
-        <p className="small muted" style={{ textAlign: 'center' }}>New here? <Link to={`/signup${next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link><br />
-          Joined as a guest? <button type="button" className="btn ghost small" onClick={() => setLink(true)}>Email me a sign-in link</button></p>
+        <div className="small muted stack" style={{ gap: 4 }}>
+          <span>New here? <Link className="link" to={`/signup${next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link></span>
+          <span>Joined as a guest? <button type="button" className="link" style={{ border: 0, background: 'none', padding: 0 }} onClick={() => setLink(true)}>Email me a sign-in link</button></span>
+        </div>
         {link && <GuestLinkSheet initial={email} onClose={() => setLink(false)} />}
         {API_MODE === 'mock' && (
-          <div className="stat"><div className="small"><b>Demo mode</b> – no server needed.<br />
-            <button type="button" className="btn ghost small" onClick={() => { setEmail('alice@example.com'); setPassword('password123'); }}>Fill demo login</button>
-            <Link className="btn ghost small" to="/invite?token=guest-demo">Try as an invited guest</Link>
-            <button type="button" className="btn ghost small" onClick={() => { resetMockData(); location.reload(); }}>Reset demo data</button></div></div>
+          <div className="demo">
+            <span className="small muted"><b>Demo mode.</b> Runs on sample data, no server needed.</span>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 4, marginLeft: -10 }}>
+              <button type="button" className="btn ghost small" onClick={() => { setEmail('alice@example.com'); setPassword('password123'); }}>Fill demo login</button>
+              <Link className="btn ghost small" to="/invite?token=guest-demo">Try as an invited guest</Link>
+              <button type="button" className="btn ghost small" onClick={() => { resetMockData(); location.reload(); }}>Reset demo data</button>
+            </div>
+          </div>
         )}
       </form>
     </div>
@@ -74,13 +80,13 @@ export function Signup() {
   return (
     <div className="center-screen">
       <form className="auth-card" onSubmit={submit} noValidate aria-labelledby="t">
-        <Logo /><div><h1 id="t" style={{ fontSize: '1.5rem' }}>Create your account</h1><p className="muted">Start groups, plan events, get things done together.</p></div>
-        {errs.form && <div className="banner" role="alert">{errs.form}</div>}
+        <Logo /><div><h1 id="t">Create your account</h1><p className="muted">Start groups, plan events and share the jobs.</p></div>
+        {errs.form && <div className="banner danger" role="alert">{errs.form}</div>}
         <Field label="Your name" error={errs.displayName}>{(id, bad) => <TextInput id={id} autoComplete="name" value={f.displayName} invalid={bad} onChange={set('displayName')} autoFocus />}</Field>
         <Field label="Email" error={errs.email}>{(id, bad) => <TextInput id={id} type="email" autoComplete="email" inputMode="email" value={f.email} invalid={bad} onChange={set('email')} />}</Field>
         <Field label="Password" error={errs.password} hint="At least 8 characters">{(id, bad) => <TextInput id={id} type="password" autoComplete="new-password" value={f.password} invalid={bad} onChange={set('password')} />}</Field>
         <Button type="submit" disabled={busy} block>{busy ? 'Creating…' : 'Sign up'}</Button>
-        <p className="small muted" style={{ textAlign: 'center' }}>Already have an account? <Link to="/login">Sign in</Link></p>
+        <p className="small muted">Already have an account? <Link className="link" to="/login">Sign in</Link></p>
       </form>
     </div>
   );
@@ -109,7 +115,7 @@ export function Join() {
       if (r.auth) signIn(r.auth);
       nav(`/groups/${r.group.id}`, { replace: true });
     } catch (x) {
-      if (x instanceof ApiError && x.code === 'login_required') setErr('This email already has an account – please log in to join.');
+      if (x instanceof ApiError && x.code === 'login_required') setErr('This email already has an account. Log in to join.');
       else setErr(x instanceof Error ? x.message : 'Could not join');
     } finally { setBusy(false); }
   };
@@ -117,19 +123,19 @@ export function Join() {
   return (
     <div className="center-screen">
       <form className="auth-card" onSubmit={join} aria-labelledby="t" noValidate>
-        <div style={{ textAlign: 'center' }} className="stack"><div style={{ margin: '0 auto' }}><Avatar name={inv.groupName} src={inv.groupImageUrl} size={84} /></div>
-          <div><p className="muted small">{inv.invitedBy} invited you to join</p><h1 id="t" style={{ fontSize: '1.5rem' }}>{inv.groupName}</h1></div></div>
+        <div className="stack" style={{ gap: 12 }}><Avatar name={inv.groupName} src={inv.groupImageUrl} size={48} square />
+          <div><p className="muted small">{inv.invitedBy} invited you to join</p><h1 id="t">{inv.groupName}</h1></div></div>
         {inv.expired && <div className="banner" role="alert">This invitation has expired. Ask {inv.invitedBy} to send a new one.</div>}
-        {err && <div className="banner" role="alert">{err}</div>}
+        {err && <div className="banner danger" role="alert">{err}</div>}
         {!inv.expired && (mustLogin ? (
           <Link className="btn block" to={`/login?next=${encodeURIComponent(`/invite?token=${token}`)}`}>Log in to join</Link>
         ) : me ? (
           <Button type="submit" block disabled={busy}>{busy ? 'Joining…' : `Join as ${me.displayName}`}</Button>
         ) : (
           <>
-            <Field label="Your name" hint={`No account needed – you'll join as a guest (${inv.email}).`}>{(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoFocus />}</Field>
+            <Field label="Your name" hint={`No account needed. You'll join as a guest (${inv.email}).`}>{(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoFocus />}</Field>
             <Button type="submit" block disabled={busy}>{busy ? 'Joining…' : 'Join group'}</Button>
-            <p className="small muted" style={{ textAlign: 'center' }}>Have an account? <Link to={`/login?next=${encodeURIComponent(`/invite?token=${token}`)}`}>Log in</Link></p>
+            <p className="small muted">Have an account? <Link className="link" to={`/login?next=${encodeURIComponent(`/invite?token=${token}`)}`}>Log in</Link></p>
           </>
         ))}
       </form>
@@ -148,7 +154,7 @@ function GuestLinkSheet({ initial, onClose }: { initial: string; onClose: () => 
     <Sheet title="Sign in as a guest" onClose={onClose}>
       {sent ? <div className="stack"><p>If that address has guest access, a one-time sign-in link is on its way. It works for 30 minutes.</p><Button onClick={onClose}>Done</Button></div> : (
         <form className="stack" onSubmit={submit} noValidate>
-          <p className="small muted">Use the email address your invitation was sent to. We'll send a one-time link – no password needed.</p>
+          <p className="small muted">Use the email address your invitation was sent to. We'll send a one-time link, no password needed.</p>
           <Field label="Invited email" error={err}>{(id, bad) => <TextInput id={id} type="email" value={email} invalid={bad} onChange={(e) => setEmail(e.target.value)} autoFocus />}</Field>
           <Button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send sign-in link'}</Button>
         </form>)}
