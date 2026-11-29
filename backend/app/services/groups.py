@@ -323,21 +323,92 @@ def preview_invitation(db: Session, token: str) -> dict:
     }
 
 
-def _join(db: Session, inv: Invitation, *, user: User | None = None, guest: Guest | None = None) -> None:
-    exists_q = select(GroupMembership).where(GroupMembership.group_id == inv.group_id)
+def _add_member(db: Session, group_id: str, *, user: User | None = None, guest: Guest | None = None) -> bool:
+    """Add a member (no-op if already in). Returns True if they were newly added."""
+    exists_q = select(GroupMembership).where(GroupMembership.group_id == group_id)
     exists_q = exists_q.where(GroupMembership.user_id == user.id) if user else exists_q.where(GroupMembership.guest_id == guest.id)
-    if db.scalar(exists_q) is None:
-        db.add(GroupMembership(group_id=inv.group_id, role=GroupRole.MEMBER, user_id=user.id if user else None, guest_id=guest.id if guest else None))
-        db.flush()
-        msg_service.post_system_message(db, inv.group_id, f"{(user or guest).display_name} joined the group")
-        # New members start with no unread backlog (including their own join message).
-        latest = db.scalar(select(func.max(Message.id)).where(Message.group_id == inv.group_id)) or 0
-        db.execute(
-            update(GroupMembership)
-            .where(GroupMembership.group_id == inv.group_id, (GroupMembership.user_id == user.id) if user else (GroupMembership.guest_id == guest.id))
-            .values(last_read_message_id=latest)
-        )
+    if db.scalar(exists_q) is not None:
+        return False
+    db.add(GroupMembership(group_id=group_id, role=GroupRole.MEMBER, user_id=user.id if user else None, guest_id=guest.id if guest else None))
+    db.flush()
+    msg_service.post_system_message(db, group_id, f"{(user or guest).display_name} joined the group")
+    # New members start with no unread backlog (including their own join message).
+    latest = db.scalar(select(func.max(Message.id)).where(Message.group_id == group_id)) or 0
+    db.execute(
+        update(GroupMembership)
+        .where(GroupMembership.group_id == group_id, (GroupMembership.user_id == user.id) if user else (GroupMembership.guest_id == guest.id))
+        .values(last_read_message_id=latest)
+    )
+    return True
+
+
+def _join(db: Session, inv: Invitation, *, user: User | None = None, guest: Guest | None = None) -> None:
+    _add_member(db, inv.group_id, user=user, guest=guest)
     inv.accepted_at = utcnow()
+
+
+# --------------------------------------------------------------------------- shareable invite links
+
+
+def _new_code() -> str:
+    return secrets.token_urlsafe(12)  # 16 chars, ~96 bits
+
+
+def get_invite_link(db: Session, principal: Principal, group_id: str) -> str:
+    """The group's shareable link code (created on first use). Registered members can share it."""
+    principal.require_user()
+    m = require_member(db, principal, group_id)
+    if not m.group.invite_code:
+        m.group.invite_code = _new_code()
+        db.commit()
+    return m.group.invite_code
+
+
+def reset_invite_link(db: Session, principal: Principal, group_id: str) -> str:
+    """Replace the link; the old one stops working immediately."""
+    m = require_group_admin(db, principal, group_id)
+    m.group.invite_code = _new_code()
+    db.commit()
+    return m.group.invite_code
+
+
+def _group_by_code(db: Session, code: str) -> Group:
+    g = db.scalar(select(Group).where(Group.invite_code == code))
+    if g is None:
+        raise NotFound("This invite link is invalid or has been reset", code="invalid_link")
+    return g
+
+
+def preview_invite_link(db: Session, code: str, principal: Principal | None) -> dict:
+    g = _group_by_code(db, code)
+    count = db.scalar(select(func.count()).where(GroupMembership.group_id == g.id))
+    return {
+        "group_name": g.name,
+        "image_url": g.image_url,
+        "member_count": count,
+        "already_member": principal is not None and db.scalar(select(GroupMembership.id).where(GroupMembership.group_id == g.id, principal.owns(GroupMembership))) is not None,
+    }
+
+
+def join_via_link(db: Session, code: str, principal: Principal | None, display_name: str | None) -> dict:
+    """Join with a shareable link. Signed-in people join as themselves; anyone else becomes a
+    guest with just a name and gets a guest session back."""
+    g = _group_by_code(db, code)
+    if principal is not None:
+        person = db.get(User, principal.id) if principal.is_user else db.get(Guest, principal.id)
+        _add_member(db, g.id, user=person if principal.is_user else None, guest=person if principal.is_guest else None)
+        db.commit()
+        return {"group_id": g.id, "session": None}
+    if not display_name:
+        raise BadRequest("Tell the group your name to join", code="name_required")
+    guest = Guest(email=None, display_name=display_name)
+    db.add(guest)
+    db.flush()
+    _add_member(db, g.id, guest=guest)
+    ttl = rt().settings.guest_session_ttl_days
+    session = {"token": create_session(db, guest=guest, ttl_days=ttl), "expires_in_days": ttl, "principal": principal_from_guest(guest)}
+    db.commit()
+    return {"group_id": g.id, "session": session}
 
 
 def accept_invitation_token(db: Session, token: str, principal: Principal | None, display_name: str | None) -> dict:

@@ -163,7 +163,7 @@ def flush_push_outbox(db: Session, limit: int = 500) -> int:
                 )
             if pref.email_enabled:
                 person = db.get(User, n.user_id) if n.user_id else db.get(Guest, n.guest_id)
-                if person is not None:
+                if person is not None and person.email:
                     try:
                         runtime.email.send(person.email, n.title, n.body)
                     except Exception as exc:  # email failure must not block push delivery

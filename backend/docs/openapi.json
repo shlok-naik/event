@@ -274,7 +274,7 @@
           "auth"
         ],
         "summary": "Guest Upgrade",
-        "description": "Turn the current guest into a registered account. All data is kept; the guest\nsession is revoked and a user session is returned.",
+        "description": "Turn the current guest into a registered account. All data is kept; the guest\nsession is revoked and a user session is returned. Guests who joined by link must send `email`.",
         "operationId": "guest_upgrade_auth_guest_upgrade_post",
         "requestBody": {
           "content": {
@@ -938,6 +938,201 @@
             }
           }
         }
+      }
+    },
+    "/groups/{group_id}/invite-link": {
+      "get": {
+        "tags": [
+          "groups",
+          "invitations"
+        ],
+        "summary": "Invite Link",
+        "description": "The group's shareable link code. Share it as `{frontend}/g/{code}`; no email needed.",
+        "operationId": "invite_link_groups__group_id__invite_link_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/groups/{group_id}/invite-link/reset": {
+      "post": {
+        "tags": [
+          "groups",
+          "invitations"
+        ],
+        "summary": "Reset Invite Link",
+        "description": "Owners/admins: replace the link so old copies stop working.",
+        "operationId": "reset_invite_link_groups__group_id__invite_link_reset_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invite-links/{code}": {
+      "get": {
+        "tags": [
+          "groups",
+          "invitations"
+        ],
+        "summary": "Preview Invite Link",
+        "description": "What the /g/<code> landing page shows before joining.",
+        "operationId": "preview_invite_link_invite_links__code__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLinkPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invite-links/join": {
+      "post": {
+        "tags": [
+          "groups",
+          "invitations"
+        ],
+        "summary": "Join Invite Link",
+        "description": "Join with a shareable link. Signed in: joins as you. Otherwise send `display_name` to join\nas a guest; a guest session is returned.",
+        "operationId": "join_invite_link_invite_links_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptInvitationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/invitations/preview": {
@@ -3531,6 +3726,18 @@
               }
             ],
             "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           }
         },
         "additionalProperties": false,
@@ -3670,6 +3877,54 @@
         ],
         "title": "InviteIn"
       },
+      "InviteLinkOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "InviteLinkOut"
+      },
+      "InviteLinkPreviewOut": {
+        "properties": {
+          "group_name": {
+            "type": "string",
+            "title": "Group Name"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          },
+          "already_member": {
+            "type": "boolean",
+            "title": "Already Member"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_name",
+          "image_url",
+          "member_count",
+          "already_member"
+        ],
+        "title": "InviteLinkPreviewOut"
+      },
       "InviteResultOut": {
         "properties": {
           "invited": {
@@ -3693,6 +3948,35 @@
           "already_members"
         ],
         "title": "InviteResultOut"
+      },
+      "JoinLinkIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Code"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "JoinLinkIn"
       },
       "Location": {
         "properties": {
@@ -3914,7 +4198,14 @@
             "title": "Id"
           },
           "email": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Email"
           },
           "display_name": {

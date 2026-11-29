@@ -101,6 +101,37 @@ def revoke_invitation(group_id: str, invitation_id: str, p: Principal = Depends(
     return Response(status_code=204)
 
 
+@router.get("/groups/{group_id}/invite-link", response_model=s.InviteLinkOut, tags=["invitations"])
+def invite_link(group_id: str, p: Principal = Depends(current_user), db: Session = Depends(get_db)):
+    """The group's shareable link code. Share it as `{frontend}/g/{code}`; no email needed."""
+    return {"code": svc.get_invite_link(db, p, group_id)}
+
+
+@router.post("/groups/{group_id}/invite-link/reset", response_model=s.InviteLinkOut, tags=["invitations"])
+def reset_invite_link(group_id: str, p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+    """Owners/admins: replace the link so old copies stop working."""
+    return {"code": svc.reset_invite_link(db, p, group_id)}
+
+
+@router.get("/invite-links/{code}", response_model=s.InviteLinkPreviewOut, tags=["invitations"],
+            dependencies=[Depends(limit("invite_link", 60, 60))])
+def preview_invite_link(code: str, p: Principal | None = Depends(optional_principal), db: Session = Depends(get_db)):
+    """What the /g/<code> landing page shows before joining."""
+    return svc.preview_invite_link(db, code, p)
+
+
+@router.post("/invite-links/join", response_model=s.AcceptInvitationOut, tags=["invitations"],
+             dependencies=[Depends(limit("invite_link_join", 20, 3600))])
+def join_invite_link(body: s.JoinLinkIn, p: Principal | None = Depends(optional_principal), db: Session = Depends(get_db)):
+    """Join with a shareable link. Signed in: joins as you. Otherwise send `display_name` to join
+    as a guest; a guest session is returned."""
+    result = svc.join_via_link(db, body.code, p, body.display_name)
+    if result["session"]:
+        sess = result["session"]
+        result["session"] = {"token": sess["token"], "expires_in_days": sess["expires_in_days"], "principal": me_out(sess["principal"])}
+    return result
+
+
 @router.post("/invitations/preview", response_model=s.InvitationPreviewOut, tags=["invitations"],
              dependencies=[Depends(limit("invite_token", 30, 60))])
 def preview_invitation(body: s.TokenIn, db: Session = Depends(get_db)):

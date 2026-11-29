@@ -74,7 +74,7 @@ class LoginIn(StrictModel):
 class MeOut(BaseModel):
     type: Literal["user", "guest"]
     id: str
-    email: str
+    email: str | None  # None for guests who joined with a shareable link
     display_name: str
 
 
@@ -92,6 +92,7 @@ class UpdateMeIn(StrictModel):
 class GuestUpgradeIn(StrictModel):
     password: str = Field(min_length=8, max_length=256)
     display_name: str | None = Field(default=None, min_length=1, max_length=80)
+    email: EmailStr | None = None  # required for guests who joined by link (they have no email yet)
 
 
 class MagicLinkRequestIn(StrictModel):
@@ -170,6 +171,22 @@ class MemberOut(BaseModel):
 
 class RoleUpdateIn(StrictModel):
     role: Literal["admin", "member", "owner"]
+
+
+class InviteLinkOut(BaseModel):
+    code: str  # share as {frontend}/g/{code}
+
+
+class InviteLinkPreviewOut(BaseModel):
+    group_name: str
+    image_url: str | None
+    member_count: int
+    already_member: bool
+
+
+class JoinLinkIn(StrictModel):
+    code: str = Field(min_length=8, max_length=64)
+    display_name: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 class InviteIn(StrictModel):
