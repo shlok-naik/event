@@ -9,7 +9,7 @@ import { isGone } from '../lib/lifecycle';
 import { colorFor, dayLabel, timeOf } from '../lib/format';
 import { errorText, useToast } from '../lib/toast';
 import { Icon } from '../components/Icon';
-import { Button, Empty, ErrorState, GroupAvatar, IconButton, Loading, TopBar } from '../components/ui';
+import { Avatar, Button, Empty, ErrorState, GroupAvatar, IconButton, Loading, TopBar } from '../components/ui';
 import { EventMessage, PinnedCard } from '../components/EventBits';
 
 type MsgData = { messages: Message[]; hasMore: boolean };
@@ -54,6 +54,7 @@ export function Chat() {
   return (
     <>
       <TopBar
+        lead={g && <GroupAvatar name={g.name} src={g.imageUrl} size={40} />}
         title={g?.name ?? '…'} subtitle={g ? `${g.memberCount} members · tap for info` : undefined} onTitleClick={() => nav(`/groups/${id}/info`)}
         right={<>{isUser && <Link className="iconbtn" to={`/events/new?groupId=${id}`} aria-label="New event in this group" title="New event"><Icon name="calendar" /></Link>}<IconButton icon="users" label="Group info" onClick={() => nav(`/groups/${id}/info`)} /></>}
       />
@@ -73,16 +74,19 @@ export function Chat() {
             const prev = list[i - 1];
             const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
             const mine = m.sender?.id === me?.id;
-            const showName = !mine && m.type === 'text' && (newDay || prev?.sender?.id !== m.sender?.id || prev?.type !== 'text');
+            const head = newDay || prev?.type !== 'text' || prev?.sender?.id !== m.sender?.id || Date.parse(m.createdAt) - Date.parse(prev.createdAt) > 5 * 60_000;
             return (
               <Fragment key={m.id}>
                 {newDay && <div className="day-sep">{dayLabel(m.createdAt)}</div>}
                 {m.type === 'system' ? <div className="sys">{m.body}</div>
                   : m.type === 'event' && m.event ? <EventMessage event={m.event} />
                   : (
-                    <div className={`bubble ${mine ? 'out' : ''}`} style={{ marginTop: showName ? 6 : 0 }}>
-                      {showName && <div className="who" style={{ color: colorFor(m.sender?.id ?? '') }}>{m.sender?.displayName}{m.sender?.kind === 'guest' && <span className="tiny muted"> · guest</span>}</div>}
-                      <span className="txt">{m.body}</span><span className="ts">{timeOf(m.createdAt)}</span>
+                    <div className={`fm ${mine ? 'out' : ''}`} style={{ marginTop: head ? 8 : 0 }}>
+                      {!mine && (head ? <Avatar name={m.sender?.displayName ?? '?'} size={34} /> : <span className="gutter" />)}
+                      <div className="fm-body">
+                        {head && <div className="fm-head"><b style={{ color: mine ? 'var(--text)' : colorFor(m.sender?.id ?? '') }}>{mine ? 'You' : m.sender?.displayName}{m.sender?.kind === 'guest' && <span className="tiny muted"> · guest</span>}</b><time>{timeOf(m.createdAt)}</time></div>}
+                        <div className="fm-card" title={timeOf(m.createdAt)}>{m.body}</div>
+                      </div>
                     </div>
                   )}
               </Fragment>
@@ -90,7 +94,7 @@ export function Chat() {
           })}
         </div>
         <form className="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <textarea ref={ta} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder="Message" aria-label="Message" maxLength={4000} />
+          <textarea ref={ta} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder="Message the group…" aria-label="Message" maxLength={4000} />
           <button className="sendbtn" type="submit" aria-label="Send" disabled={!text.trim() || send.isPending}><Icon name="send" size={22} fill /></button>
         </form>
       </div>

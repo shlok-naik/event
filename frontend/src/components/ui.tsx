@@ -1,7 +1,7 @@
-import { useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
-import { colorFor, initials } from '../lib/format';
+import { gradientFor, initials } from '../lib/format';
 
 export function Button({ variant, small, block, className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'secondary' | 'ghost' | 'danger' | 'joined'; small?: boolean; block?: boolean }) {
   return <button {...p} className={`btn ${variant ?? ''} ${small ? 'small' : ''} ${block ? 'block' : ''} ${className}`} />;
@@ -10,20 +10,52 @@ export function IconButton({ icon, label, badge, ...p }: ButtonHTMLAttributes<HT
   return <button {...p} className={`iconbtn ${p.className ?? ''}`} aria-label={label} title={label}><Icon name={icon} />{badge && <span className="badge dot" />}</button>;
 }
 
-export function Avatar({ name, src, size = 48 }: { name: string; src?: string | null; size?: number }) {
+export function Avatar({ name, src, size = 48, ring }: { name: string; src?: string | null; size?: number; ring?: boolean }) {
+  const [a, b] = gradientFor(name);
   return (
-    <span className="avatar" role="img" aria-label={name} style={{ width: size, height: size, fontSize: size * 0.38, backgroundColor: src ? 'var(--surface-2)' : colorFor(name), backgroundImage: src ? `url(${src})` : undefined }}>
+    <span className={`avatar ${ring ? 'ring' : ''}`} role="img" aria-label={name} style={{ width: size, height: size, fontSize: size * 0.38, backgroundColor: 'var(--surface-2)', backgroundImage: src ? `url(${src})` : `linear-gradient(135deg, ${a}, ${b})` }}>
       {!src && initials(name)}
     </span>
   );
 }
-export function GroupAvatar({ name, src, size = 52 }: { name: string; src?: string | null; size?: number }) {
-  return <Avatar name={name} src={src} size={size} />;
+export function GroupAvatar({ name, src, size = 52, ring }: { name: string; src?: string | null; size?: number; ring?: boolean }) {
+  return <Avatar name={name} src={src} size={size} ring={ring} />;
+}
+
+/** Animated headcount ring. `tone="light"` for use on gradient tiles. Fills lime once the minimum is met. */
+export function Ring({ value, max, size = 68, ok, tone, children }: { value: number; max: number; size?: number; ok?: boolean; tone?: 'light'; children?: ReactNode }) {
+  const id = useId(); const stroke = Math.max(6, size / 9); const r = (size - stroke) / 2; const c = 2 * Math.PI * r;
+  const target = Math.min(1, value / Math.max(1, max));
+  const [shown, setShown] = useState(0);
+  useEffect(() => { const t = requestAnimationFrame(() => setShown(target)); return () => cancelAnimationFrame(t); }, [target]);
+  const color = ok ? 'var(--lime)' : tone === 'light' ? '#fff' : `url(#${id})`;
+  return (
+    <div className="ring" style={{ width: size, height: size }} role="img" aria-label={`${value} of ${max} needed`}>
+      <svg width={size} height={size} aria-hidden="true">
+        <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff5c7a" /><stop offset="1" stopColor="#7c5cff" /></linearGradient></defs>
+        <circle className="track" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} />
+        <circle className="bar" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" stroke={color} strokeDasharray={c} strokeDashoffset={c * (1 - shown)} />
+      </svg>
+      <div className="lbl" style={{ fontSize: size * 0.3 }}>{children}</div>
+    </div>
+  );
+}
+
+/** Counts up to `n` (instantly under reduced motion). */
+export function useCountUp(n: number, ms = 700) {
+  const [v, setV] = useState(0); const from = useRef(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(n); return; }
+    const start = performance.now(), a = from.current; let raf = 0;
+    const tick = (t: number) => { const k = Math.min(1, (t - start) / ms); setV(Math.round(a + (n - a) * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick); else from.current = n; };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [n, ms]);
+  return v;
 }
 
 export function Badge({ n }: { n: number }) { return n > 0 ? <span className="badge" aria-label={`${n} unread`}>{n > 99 ? '99+' : n}</span> : null; }
 
-export function Tag({ tone, children }: { tone?: 'ok' | 'warn' | 'brand' | 'danger'; children: ReactNode }) { return <span className={`pill-tag ${tone ?? ''}`}>{children}</span>; }
+export function Tag({ tone, children }: { tone?: 'ok' | 'warn' | 'brand' | 'danger' | 'live'; children: ReactNode }) { return <span className={`pill-tag ${tone ?? ''}`}>{children}</span>; }
 
 export function Field({ label, error, hint, children }: { label: string; error?: string | null; hint?: string; children: (id: string, invalid: boolean) => ReactNode }) {
   const id = useId();
@@ -98,11 +130,12 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export function TopBar({ title, subtitle, back = true, right, onTitleClick }: { title: ReactNode; subtitle?: ReactNode; back?: boolean | string; right?: ReactNode; onTitleClick?: () => void }) {
+export function TopBar({ title, subtitle, back = true, right, lead, onTitleClick }: { title: ReactNode; subtitle?: ReactNode; back?: boolean | string; right?: ReactNode; lead?: ReactNode; onTitleClick?: () => void }) {
   const nav = useNavigate();
   return (
     <header className="topbar">
       {back && <IconButton icon="back" label="Back" onClick={() => (typeof back === 'string' ? nav(back) : window.history.length > 1 ? nav(-1) : nav('/'))} />}
+      {lead}
       <div className="titles" onClick={onTitleClick} style={onTitleClick ? { cursor: 'pointer' } : undefined}>
         <h1 className="ellipsis">{title}</h1>{subtitle && <div className="sub ellipsis">{subtitle}</div>}
       </div>
