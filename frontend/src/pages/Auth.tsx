@@ -5,7 +5,7 @@ import { api, API_MODE, ApiError, resetMockData } from '../api';
 import { Sheet } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { Logo } from '../components/Logo';
-import { Avatar, Button, ErrorState, Field, Spinner, TextInput } from '../components/ui';
+import { Avatar, Button, ErrorState, Field, GroupAvatar, Spinner, TextInput } from '../components/ui';
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/');
@@ -44,7 +44,7 @@ export function Login() {
         {API_MODE === 'mock' && (
           <div className="stat"><div className="small"><b>Demo mode</b> – no server needed.<br />
             <button type="button" className="btn ghost small" onClick={() => { setEmail('alice@example.com'); setPassword('password123'); }}>Fill demo login</button>
-            <Link className="btn ghost small" to="/invite?token=guest-demo">Try as an invited guest</Link>
+            <Link className="btn ghost small" to="/g/demo-hikers">Try an invite link</Link>
             <button type="button" className="btn ghost small" onClick={() => { resetMockData(); location.reload(); }}>Reset demo data</button></div></div>
         )}
       </form>
@@ -132,6 +132,52 @@ export function Join() {
             <p className="small muted" style={{ textAlign: 'center' }}>Have an account? <Link to={`/login?next=${encodeURIComponent(`/invite?token=${token}`)}`}>Log in</Link></p>
           </>
         ))}
+      </form>
+    </div>
+  );
+}
+
+/** Landing page for shareable group links: /g/<code>. Join with just a name, or as yourself if signed in. */
+export function JoinLink() {
+  const { code = '' } = useParams();
+  const { me, signIn, loading } = useAuth(); const nav = useNavigate();
+  const q = useQuery({ queryKey: ['invite-link-preview', code, me?.id ?? null], queryFn: () => api.invitations.previewLink(code), retry: false, enabled: !loading });
+  const [name, setName] = useState(''); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  if (loading || q.isLoading) return <div className="center-screen"><Spinner /></div>;
+  if (q.isError) return (
+    <div className="center-screen"><div className="auth-card"><Logo />
+      <ErrorState error={new Error((q.error as Error).message || 'This invite link is invalid or has been reset')} />
+      <Link to="/" className="btn secondary block">Go to the app</Link></div></div>
+  );
+  const p = q.data!;
+  const join = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!me && !name.trim()) return setErr('Tell the group your name');
+    setBusy(true); setErr(null);
+    try {
+      const r = await api.invitations.joinLink(code, me ? undefined : name.trim());
+      if (r.auth) signIn(r.auth);
+      nav(`/groups/${r.groupId}`, { replace: true });
+    } catch (x) { setErr(x instanceof Error ? x.message : 'Could not join'); } finally { setBusy(false); }
+  };
+  const next = encodeURIComponent(`/g/${code}`);
+  return (
+    <div className="center-screen">
+      <form className="auth-card" onSubmit={join} aria-labelledby="t" noValidate>
+        <div className="stack" style={{ gap: 12, textAlign: 'center' }}><div style={{ margin: '0 auto' }}><GroupAvatar name={p.groupName} src={p.groupImageUrl} size={84} ring /></div>
+          <div><p className="muted small">You've been invited to join</p><h1 id="t">{p.groupName}</h1><p className="muted small">{p.memberCount === 1 ? '1 member' : `${p.memberCount} members`}</p></div></div>
+        {err && <div className="banner" role="alert">{err}</div>}
+        {p.alreadyMember ? (
+          <Button type="button" block onClick={() => nav('/chats')}>You're already in this group</Button>
+        ) : me ? (
+          <Button type="submit" block disabled={busy}>{busy ? 'Joining…' : `Join as ${me.displayName}`}</Button>
+        ) : (
+          <>
+            <Field label="Your name" hint="No account needed. You'll join as a guest.">{(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} autoFocus />}</Field>
+            <Button type="submit" block disabled={busy}>{busy ? 'Joining…' : 'Join group'}</Button>
+            <p className="small muted">Have an account? <Link to={`/login?next=${next}`}>Log in</Link> or <Link to={`/signup?next=${next}`}>sign up</Link> first.</p>
+          </>
+        )}
       </form>
     </div>
   );

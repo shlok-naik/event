@@ -94,7 +94,7 @@ export const httpApi: Api = {
     login: async (i) => auth(await post('/auth/login', i)),
     logout: async () => { await post('/auth/logout'); },
     me: async () => me(await get('/auth/me')),
-    upgrade: async (i) => auth(await post('/auth/guest/upgrade', { password: i.password, display_name: i.displayName })),
+    upgrade: async (i) => auth(await post('/auth/guest/upgrade', { password: i.password, display_name: i.displayName, ...(i.email ? { email: i.email } : {}) })),
     guestSession: async (t) => auth(await post('/auth/guest/session', { token: t })),
     requestGuestLink: async (email) => { await post('/auth/guest/magic-link', { email }); },
   },
@@ -109,6 +109,16 @@ export const httpApi: Api = {
       if (a) token = a.token;                      // guests: use the new session straight away
       return { group: group(await get(`/groups/${r.group_id}`)), ...(a ? { auth: a } : {}) };
     },
+    async previewLink(code) {
+      const p = await get<any>(`/invite-links/${encodeURIComponent(code)}`);
+      return { groupName: p.group_name, groupImageUrl: p.image_url ? `${API}${p.image_url}` : null, memberCount: p.member_count, alreadyMember: p.already_member };
+    },
+    async joinLink(code, displayName) {
+      const r = await post<any>('/invite-links/join', { code, ...(displayName ? { display_name: displayName } : {}) });
+      const a = r.session ? auth(r.session) : undefined;
+      if (a) token = a.token;
+      return { groupId: r.group_id, ...(a ? { auth: a } : {}) };
+    },
   },
   groups: {
     async list() {
@@ -121,7 +131,7 @@ export const httpApi: Api = {
     async create(i) {
       let g = await post<any>('/groups', { name: i.name, location: locIn(i.location) });
       if (i.image) { const f = new FormData(); f.append('file', i.image); g = await call<any>('POST', `/groups/${g.id}/image`, undefined, f); }
-      if (i.emails.length) await post(`/groups/${g.id}/invitations`, { emails: i.emails });
+      if (i.emails?.length) await post(`/groups/${g.id}/invitations`, { emails: i.emails });
       return group(g);
     },
     async members(id) {
@@ -134,6 +144,8 @@ export const httpApi: Api = {
       const r = await post<any>(`/groups/${id}/invitations`, { emails });
       return [...r.invited.map((i: any) => ({ email: i.email, result: 'sent' })), ...r.already_members.map((email: string) => ({ email, result: 'already_member' }))];
     },
+    inviteLink: async (id) => (await get<any>(`/groups/${id}/invite-link`)).code,
+    resetInviteLink: async (id) => (await post<any>(`/groups/${id}/invite-link/reset`)).code,
     async leave(groupId, myId) {
       const m = (await get<any[]>(`/groups/${groupId}/members`)).find((x) => x.actor.id === myId);
       if (m) await call('DELETE', `/groups/${groupId}/members/${m.membership_id}`);
