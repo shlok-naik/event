@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type EventDetail, type EventSummary } from '../api';
 import { useAuth } from './auth';
 import { useToast, errorText } from './toast';
+import { confetti } from './confetti';
 
 const enabled = () => !!useAuth().me;
 export const useGroups = () => useQuery({ queryKey: ['groups'], queryFn: api.groups.list, enabled: enabled() });
@@ -28,6 +29,7 @@ export function useRsvp() {
       qc.setQueriesData<EventSummary[]>({ queryKey: ['pinned'] }, (l) => l?.map(patch));
       qc.setQueriesData<{ messages: any[]; hasMore: boolean }>({ queryKey: ['messages'] }, (m) => m && { ...m, messages: m.messages.map((x) => (x.event?.id === d.id ? { ...x, event: patch(x.event) } : x)) });
       qc.invalidateQueries({ queryKey: ['tasks'] });
+      if (join) confetti();
       toast(join ? "You're going 🎉" : 'You left the event');
     },
     onError: (e) => toast(errorText(e), 'error'),

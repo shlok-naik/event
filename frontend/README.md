@@ -40,7 +40,7 @@ Adapter notes (where the UI and backend differ): the group list fetches the late
 * **Tasks & alerts:** personal task list grouped by event with deadlines, notification list, reminder settings including the **beta smart reminders** toggle.
 * **Lifecycle:** ended events disappear (home, pinned strip, chat cards, task lists) on their own via a clock tick and on server `event.deleted` pushes; old links show "no longer available".
 * **States:** loading skeletons, empty states, error states with retry, toasts, form validation.
-* **Design system:** tokens + components in `src/styles.css`, `src/components/ui.tsx` (Button, Avatar, Tag, Field, Toggle, Stepper, Sheet, TopBar, states). Light/dark automatic. Desktop gets a two-pane layout (chat list left, content right); phones get a bottom nav.
+* **Design – "Sunset on ink":** deep-ink dark theme (light variant follows the OS) with coral→violet gradients and a lime "you're in" highlight. Home opens with a gradient *Up next* tile; groups are cards with unread rings; chats are an **events-first feed** (avatars on every message, gradient event tiles with an animated headcount ring, pinned event tiles, floating glass composer) rather than speech-bubble chat. Motion: route transitions, ring fill + count-up, confetti when you join (all disabled under *reduce motion*). Tokens live at the top of `src/styles.css`; components in `src/components/ui.tsx` (Button, Avatar, Ring, Tag, Field, Toggle, Stepper, Sheet, TopBar) and `EventBits.tsx` (JoinButton, tiles, cards). Desktop gets a two-pane layout; phones get a floating bottom nav.
 
 ## Layout
 

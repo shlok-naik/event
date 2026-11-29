@@ -10,10 +10,12 @@ import { plural, relative, toLocalInput, when } from '../lib/format';
 import { errorText, useToast } from '../lib/toast';
 import { ApiError } from '../api';
 import { Icon } from '../components/Icon';
-import { Avatar, Button, Empty, ErrorState, Field, Loading, Progress, Sheet, Stepper, Tag, TextArea, TextInput, TopBar, Toggle } from '../components/ui';
+import { Avatar, Button, Empty, ErrorState, Field, Loading, Progress, Ring, Sheet, Stepper, Tag, TextArea, TextInput, TopBar, Toggle, useCountUp } from '../components/ui';
 import { LocationPicker } from '../components/LocationPicker';
 import { MapView, mapsLink } from '../components/MapView';
-import { JoinButton } from '../components/EventBits';
+import { DateBadge, JoinButton } from '../components/EventBits';
+import { gradVars } from '../lib/format';
+import { isLive } from '../lib/lifecycle';
 import { TaskItem } from '../components/TaskRow';
 import { RegisteredOnly } from './Groups';
 
@@ -82,6 +84,7 @@ export function EventNew() {
 
 export function EventPage() {
   const { id = '' } = useParams(); const { me } = useAuth(); const q = useEvent(id); const groups = useGroups(); const now = useNow();
+  const count = useCountUp(q.data?.goingCount ?? 0);
   const qc = useQueryClient(); const toast = useToast(); const nav = useNavigate();
   const [newTask, setNewTask] = useState(''); const [confirm, setConfirm] = useState(false);
   const add = useMutation({ mutationFn: (t: string) => api.events.addTask(id, t), onSuccess: () => { setNewTask(''); qc.invalidateQueries({ queryKey: ['event', id] }); }, onError: (e) => toast(errorText(e), 'error') });
@@ -99,12 +102,20 @@ export function EventPage() {
   const tc = e.taskCounts;
   return (
     <>
-      <TopBar title={e.name} subtitle={when(e.startsAt)} />
+      <TopBar title="Event" />
       <div className="page"><div className="container stack" style={{ paddingTop: 16, paddingBottom: 24, gap: 16 }}>
         {cancelled && <div className="banner" role="alert">This event has been cancelled.</div>}
         {ended && !cancelled && <div className="banner">This event has ended. It will disappear shortly.</div>}
+        <div className="tile evhero" style={{ ...gradVars(e.id), margin: 0 }}>
+          <div className="row"><DateBadge iso={e.startsAt} /><div className="grow"><div className="small strong">{when(e.startsAt)}</div><div className="small">{isLive(e, now) ? <Tag tone="live">Happening now</Tag> : relative(e.startsAt, now)}</div></div></div>
+          <h2>{e.name}</h2>
+          <div className="stats">
+            <Ring value={e.goingCount} max={Math.max(1, e.minParticipants)} size={84} ok={e.minimumMet} tone="light">{e.goingCount}<small>{e.minimumMet ? 'on!' : `of ${e.minParticipants}`}</small></Ring>
+            <div className="grow"><div className="bigcount" aria-label={`${e.goingCount} going`}>{count}</div><div className="small">going · needs {e.minParticipants}{e.maxParticipants ? ` · up to ${e.maxParticipants}` : ''}</div></div>
+          </div>
+          {!locked && <JoinButton event={e} small={false} />}
+        </div>
         <div className="card stack">
-          <div className="row"><Icon name="clock" /><div className="grow"><div className="strong">{when(e.startsAt)}</div><div className="small muted">{relative(e.startsAt, now)}</div></div></div>
           <div className="row"><Avatar name={e.creator.displayName} size={28} /><span className="small">Organised by <b>{e.creator.id === me?.id ? 'you' : e.creator.displayName}</b></span></div>
           {e.description && <p style={{ whiteSpace: 'pre-wrap' }}>{e.description}</p>}
           {groupNames.length > 0 && <div className="chips">{groupNames.map((g) => <Link key={g.id} to={`/groups/${g.id}`} className="chip"><Icon name="users" size={14} />{g.name}</Link>)}</div>}
@@ -119,9 +130,6 @@ export function EventPage() {
         )}
 
         <div className="card stack" aria-label="Participation">
-          <div className="row"><div className="grow"><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{e.goingCount}<span className="muted" style={{ fontSize: '1rem', fontWeight: 500 }}> going</span></div>
-            <div className="small muted">Needs {e.minParticipants}{e.maxParticipants ? ` · up to ${e.maxParticipants}` : ' · no maximum'}</div></div>
-            {!locked && <JoinButton event={e} small={false} />}</div>
           <Progress value={e.goingCount} max={e.minParticipants} ok={e.minimumMet} />
           <div className={`stat ${e.minimumMet ? 'ok' : 'warn'}`} data-testid="min-status"><Icon name={e.minimumMet ? 'check' : 'users'} size={20} /><div className="small"><b>{e.minimumMet ? 'Enough people have joined' : `Needs ${plural(need, 'more person', 'more people')}`}</b><br />{e.minimumMet ? 'This event is on.' : `${e.goingCount} of ${e.minParticipants} minimum so far.`}{e.full && ' It is now full.'}</div></div>
           {tc.total > 0 && <div className={`stat ${tc.unassigned === 0 ? 'ok' : 'warn'}`} data-testid="task-status"><Icon name={tc.unassigned === 0 ? 'check' : 'tasks'} size={20} /><div className="small"><b>{tc.unassigned === 0 ? 'All tasks are assigned' : `${plural(tc.unassigned, 'task')} still ${tc.unassigned === 1 ? 'needs' : 'need'} someone`}</b><br />{tc.completed} of {tc.total} done</div></div>}

@@ -31,7 +31,7 @@ export function GroupList() {
     <div className="list" aria-label="Your groups">
       {q.data!.map((g) => (
         <Link key={g.id} to={`/groups/${g.id}`} className={`item ${active === g.id ? 'active' : ''}`} aria-label={`${g.name}${g.unreadCount ? `, ${g.unreadCount} unread` : ''}`}>
-          <GroupAvatar name={g.name} src={g.imageUrl} />
+          <GroupAvatar name={g.name} src={g.imageUrl} ring={g.unreadCount > 0} />
           <div className="grow"><div className="strong ellipsis">{g.name}</div><div className={`small ellipsis ${g.unreadCount ? '' : 'muted'}`} style={g.unreadCount ? { fontWeight: 600 } : undefined}>{preview(g, me?.id)}</div></div>
           <div className="meta"><span className={`tiny ${g.unreadCount ? '' : 'muted'}`} style={g.unreadCount ? { color: 'var(--brand)', fontWeight: 600 } : undefined}>{g.lastMessage ? listStamp(g.lastMessage.createdAt) : ''}</span><Badge n={g.unreadCount} /></div>
         </Link>
@@ -90,12 +90,12 @@ export function Shell() {
         </div>
         <div className="list"><GroupList /></div>
       </aside>
-      <main className="main"><Outlet /></main>
+      <main className="main"><div className="route" key={loc.pathname}><Outlet /></div></main>
       {top && (
         <nav className="bottomnav" aria-label="Main">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end className={({ isActive }) => (isActive ? 'active' : '')}>
-              <span className="pill"><Icon name={n.icon} size={22} />{badge(n.to) > 0 && <span className="badge" style={{ position: 'absolute', top: -4, right: 6, minWidth: 18, height: 18 }}>{badge(n.to)}</span>}</span>{n.label}
+              <span className="pill"><Icon name={n.icon} size={22} />{badge(n.to) > 0 && <span className="badge" style={{ position: 'absolute', top: -8, right: -14, minWidth: 18, height: 18, fontSize: '.68rem', padding: '0 5px' }}>{badge(n.to)}</span>}</span>{n.label}
             </NavLink>
           ))}
         </nav>

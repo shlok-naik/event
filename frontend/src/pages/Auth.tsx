@@ -33,7 +33,7 @@ export function Login() {
   return (
     <div className="center-screen">
       <form className="auth-card" onSubmit={submit} noValidate aria-labelledby="t">
-        <Logo /><div><h1 id="t" style={{ fontSize: '1.5rem' }}>Welcome back</h1><p className="muted">Sign in to see your groups and events.</p></div>
+        <Logo /><div><h1 id="t" style={{ fontSize: '1.9rem', fontWeight: 800 }}>Welcome <span className="gradtext">back</span></h1><p className="muted">Plan it. Pack it. Show up.</p></div>
         {errs.form && <div className="banner" role="alert">{errs.form}</div>}
         <Field label="Email" error={errs.email}>{(id, bad) => <TextInput id={id} type="email" autoComplete="email" inputMode="email" value={email} invalid={bad} onChange={(e) => setEmail(e.target.value)} autoFocus />}</Field>
         <Field label="Password" error={errs.password}>{(id, bad) => <TextInput id={id} type="password" autoComplete="current-password" value={password} invalid={bad} onChange={(e) => setPassword(e.target.value)} />}</Field>
@@ -74,7 +74,7 @@ export function Signup() {
   return (
     <div className="center-screen">
       <form className="auth-card" onSubmit={submit} noValidate aria-labelledby="t">
-        <Logo /><div><h1 id="t" style={{ fontSize: '1.5rem' }}>Create your account</h1><p className="muted">Start groups, plan events, get things done together.</p></div>
+        <Logo /><div><h1 id="t" style={{ fontSize: '1.9rem', fontWeight: 800 }}>Join the <span className="gradtext">fun</span></h1><p className="muted">Start groups, plan events, get things done together.</p></div>
         {errs.form && <div className="banner" role="alert">{errs.form}</div>}
         <Field label="Your name" error={errs.displayName}>{(id, bad) => <TextInput id={id} autoComplete="name" value={f.displayName} invalid={bad} onChange={set('displayName')} autoFocus />}</Field>
         <Field label="Email" error={errs.email}>{(id, bad) => <TextInput id={id} type="email" autoComplete="email" inputMode="email" value={f.email} invalid={bad} onChange={set('email')} />}</Field>
