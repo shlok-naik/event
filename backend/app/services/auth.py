@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import utcnow
-from app.errors import Conflict, Unauthorized
+from app.errors import BadRequest, Conflict, Unauthorized
 from app.models import ACTOR_MODELS, AuthSession, Guest, GuestMagicLink, User
 from app.security import (
     Principal,
@@ -128,10 +128,21 @@ def exchange_guest_magic_link(db: Session, token: str) -> tuple[Principal, str]:
     return principal_from_guest(guest), session_token
 
 
-def upgrade_guest(db: Session, principal: Principal, password: str, display_name: str | None) -> tuple[Principal, str]:
+def upgrade_guest(db: Session, principal: Principal, password: str, display_name: str | None, email: str | None = None) -> tuple[Principal, str]:
     """Turn a guest into a registered user, keeping memberships, messages, RSVPs, tasks,
-    notifications and preferences (all rows are re-pointed in one transaction)."""
+    notifications and preferences (all rows are re-pointed in one transaction).
+
+    Guests invited by email keep that email. Guests who joined with a shareable link have no
+    email yet, so they must choose one here."""
     guest = db.get(Guest, principal.id)
+    if guest.email is None:
+        if not email:
+            raise BadRequest("Add an email address to create your account", code="email_required")
+        email = normalize_email(email)
+        other = active_guest_by_email(db, email)
+        if other is not None and other.id != guest.id:
+            raise Conflict("This email already has guest access. Sign in with that guest link instead.", code="email_taken")
+        guest.email = email
     if _user_by_email(db, guest.email):
         raise Conflict("An account with this email already exists; log in instead", code="email_taken")
     user = User(email=guest.email, display_name=display_name or guest.display_name, password_hash=hash_password(password))

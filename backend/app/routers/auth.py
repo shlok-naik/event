@@ -66,6 +66,6 @@ def guest_session(body: s.TokenIn, db: Session = Depends(get_db)):
 @router.post("/guest/upgrade", response_model=s.SessionOut, dependencies=[Depends(limit("upgrade", 10, 3600))])
 def guest_upgrade(body: s.GuestUpgradeIn, guest: Principal = Depends(current_guest), db: Session = Depends(get_db)):
     """Turn the current guest into a registered account. All data is kept; the guest
-    session is revoked and a user session is returned."""
-    p, token = auth_service.upgrade_guest(db, guest, body.password, body.display_name)
+    session is revoked and a user session is returned. Guests who joined by link must send `email`."""
+    p, token = auth_service.upgrade_guest(db, guest, body.password, body.display_name, str(body.email) if body.email else None)
     return session_out(p, token)

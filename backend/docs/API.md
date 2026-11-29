@@ -24,6 +24,7 @@ Regenerate it with `python scripts/export_openapi.py` after changing endpoints o
 | `invalid_session` | 401 | the token is expired, revoked, or belongs to a guest who has upgraded |
 | `registration_required` | 403 | a guest tried to create a group, create an event or send invitations |
 | `login_required` | 401 | an invitation belongs to a registered email. Log in as that account and retry |
+| `name_required` / `email_required` | 400 | joining by link without a name / a link guest upgrading without an email |
 | `invalid_invitation` / `invalid_link` | 404 / 401 | the invitation or magic link is used, revoked or expired |
 | `already_participating` / `not_participating` | 409 | RSVP / withdraw |
 | `event_full`, `event_cancelled`, `event_started` | 409 | RSVP |
@@ -59,13 +60,17 @@ Regenerate it with `python scripts/export_openapi.py` after changing endpoints o
 | PATCH | `/auth/me` | `{display_name}` → `MeOut` | |
 | POST | `/auth/guest/magic-link` | `{email}` → 202 | emails a one-time sign-in link to an existing guest. Always 202. 5 per 10 min |
 | POST | `/auth/guest/session` | `{token}` → `SessionOut` | exchanges the magic-link token (single use, 30 min) |
-| POST | `/auth/guest/upgrade` | `{password, display_name?}` → `SessionOut` | **guest session only**. Keeps every membership, message, RSVP, task, notification and preference. Replace the stored token with the returned one |
+| POST | `/auth/guest/upgrade` | `{password, display_name?, email?}` → `SessionOut` | **guest session only**. Guests who joined by link have no email and must send `email`. Keeps every membership, message, RSVP, task, notification and preference. Replace the stored token with the returned one |
 
 Frontend routes used in emails: `{FRONTEND_BASE_URL}/invite?token=…` and `{FRONTEND_BASE_URL}/guest-login?token=…`.
 
 ### Invitations
 | Method | Path | Notes |
 |---|---|---|
+| GET | `/groups/{id}/invite-link` | **Shareable link** (no email needed): returns `{code}`; share it as `{frontend}/g/{code}`. Registered members only. Created on first use, stays the same until reset |
+| POST | `/groups/{id}/invite-link/reset` | Owners/admins: new code, old link stops working immediately |
+| GET | `/invite-links/{code}` | Landing-page preview: `{group_name, image_url, member_count, already_member}` (404 `invalid_link` if reset/unknown) |
+| POST | `/invite-links/join` | `{code, display_name?}`. Signed in: joins as you (`session: null`). Otherwise `display_name` is required and you join as a **guest with no email**; store `session.token`. 20/hour/IP |
 | POST | `/groups/{id}/invitations` | `{emails: [...]}`, up to 50 at once. Returns `{invited: InvitationOut[], already_members: string[]}`. Re-inviting an email revokes its older link |
 | GET | `/groups/{id}/invitations` | pending invitations (admin) |
 | DELETE | `/groups/{id}/invitations/{invId}` | revoke (admin) |

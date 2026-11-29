@@ -69,10 +69,13 @@ class User(Base):
 
 
 class Guest(Base):
+    """Someone who joined without an account: via an email invitation (email set) or a
+    shareable group link (no email; they only give a name)."""
+
     __tablename__ = "guests"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    email: Mapped[str | None] = mapped_column(String(320), unique=True, index=True, nullable=True)
     display_name: Mapped[str] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     # Set once the guest upgrades; the guest row is kept as an audit trail but can no longer sign in.
@@ -125,6 +128,8 @@ class Group(Base):
     longitude: Mapped[float | None] = mapped_column(Float)
     place_id: Mapped[str | None] = mapped_column(String(255))
     created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # Shareable invite link code (/g/<code>). Anyone holding it can join; owners/admins can reset it.
+    invite_code: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
