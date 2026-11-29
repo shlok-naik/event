@@ -45,7 +45,7 @@ export function GroupList() {
     <div className="rows" aria-label="Your groups">
       {q.data!.map((g) => (
         <Link key={g.id} to={`/groups/${g.id}`} className={`rowlink ${g.unreadCount ? 'unread' : ''} ${active === g.id ? 'active' : ''}`} aria-label={`${g.name}${g.unreadCount ? `, ${g.unreadCount} unread` : ''}`}>
-          <GroupAvatar name={g.name} src={g.imageUrl} size={36} />
+          <GroupAvatar name={g.name} src={g.imageUrl} size={36} ring={g.unreadCount > 0} />
           <div className="grow">
             <div className="row" style={{ gap: 8 }}><span className="ttl grow ellipsis">{g.name}</span><span className="tiny faint">{g.lastMessage ? listStamp(g.lastMessage.createdAt) : ''}</span></div>
             <div className="row" style={{ gap: 8 }}><span className={`small grow ellipsis ${g.unreadCount ? '' : 'muted'}`}>{preview(g, me?.id)}</span><Badge n={g.unreadCount} /></div>
@@ -117,7 +117,7 @@ function SideGroups({ filter, rich }: { filter: string; rich: boolean }) {
       {q.data && list.length === 0 && <div className="side-empty">{filter ? 'No groups match your search' : 'No groups yet'}</div>}
       {list.map((g) => (
         <Link key={g.id} to={`/groups/${g.id}`} className={`side-item ${rich ? 'rich' : ''} ${g.unreadCount ? 'unread' : ''} ${active === g.id ? 'active' : ''}`} aria-label={`${g.name}${g.unreadCount ? `, ${g.unreadCount} unread` : ''}`}>
-          <GroupAvatar name={g.name} src={g.imageUrl} size={rich ? 28 : 20} />
+          <GroupAvatar name={g.name} src={g.imageUrl} size={rich ? 28 : 20} ring={rich && g.unreadCount > 0} />
           <span className="grow" style={{ minWidth: 0 }}>
             <span className="name ellipsis" style={{ display: 'block' }}>{g.name}</span>
             {rich && <span className="sub ellipsis" style={{ display: 'block' }}>{preview(g, me?.id)}</span>}

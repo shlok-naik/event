@@ -131,8 +131,9 @@ export function Profile() {
     e.preventDefault(); const er: Record<string, string> = {};
     if (!f.displayName.trim()) er.displayName = 'Tell us your name';
     if (f.password.length < 8) er.password = 'Use at least 8 characters';
+    if (!me.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) er.email = 'Enter a valid email address';
     setErrs(er); if (Object.keys(er).length) return; setBusy(true);
-    try { const r = await api.auth.upgrade({ password: f.password, displayName: f.displayName.trim() }); signIn(r); qc.invalidateQueries(); toast('Account created – all your groups and tasks are still here', 'success'); }
+    try { const r = await api.auth.upgrade({ password: f.password, displayName: f.displayName.trim(), ...(me.email ? {} : { email: f.email.trim() }) }); signIn(r); qc.invalidateQueries(); toast('Account created – all your groups and tasks are still here', 'success'); }
     catch (x) { setErrs({ form: errorText(x) }); } finally { setBusy(false); }
   };
   return (
@@ -145,7 +146,9 @@ export function Profile() {
             <div><h2 style={{ fontSize: 16 }}>Create an account</h2><p className="small muted">Keep your groups, RSVPs and tasks, and start creating groups and events. Nothing you've done as a guest is lost.</p></div>
             {errs.form && <div className="banner" role="alert">{errs.form}</div>}
             <Field label="Your name" error={errs.displayName}>{(id, bad) => <TextInput id={id} value={f.displayName} invalid={bad} onChange={(e) => setF({ ...f, displayName: e.target.value })} />}</Field>
-            <Field label="Email" hint="The address you were invited with">{(id) => <TextInput id={id} type="email" value={f.email} readOnly disabled />}</Field>
+            {me.email
+              ? <Field label="Email" hint="The address you were invited with">{(id) => <TextInput id={id} type="email" value={f.email} readOnly disabled />}</Field>
+              : <Field label="Email" error={errs.email} hint="You'll use this to log in">{(id, bad) => <TextInput id={id} type="email" autoComplete="email" value={f.email} invalid={bad} onChange={(e) => setF({ ...f, email: e.target.value })} />}</Field>}
             <Field label="Choose a password" error={errs.password} hint="At least 8 characters">{(id, bad) => <TextInput id={id} type="password" autoComplete="new-password" value={f.password} invalid={bad} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
             <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</Button>
           </form>

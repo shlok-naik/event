@@ -44,10 +44,17 @@ export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slic
 
 // Notion's muted text colours: readable on their own soft tint in light and dark mode.
 const PALETTE = ['#c4554d', '#cc782f', '#b58a2e', '#548164', '#487ca5', '#8a67ab', '#b35488', '#976d57'];
-export const colorFor = (key: string) => {
-  let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return PALETTE[h % PALETTE.length]!;
-};
+const hash = (key: string) => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+export const colorFor = (key: string) => PALETTE[hash(key) % PALETTE.length]!;
+
+/** Sunset-family gradients (dark enough for white text). Deterministic per id, so each group/event keeps its colour everywhere. */
+export const GRADIENTS: [string, string][] = [
+  ['#E5305F', '#6A3DF5'], ['#6A3DF5', '#2563EB'], ['#F97316', '#E5305F'],
+  ['#0E9F9D', '#2563EB'], ['#7C3AED', '#DB2777'], ['#E11D74', '#F97316'],
+];
+export const gradientFor = (key: string): [string, string] => GRADIENTS[hash(key) % GRADIENTS.length]!;
+/** CSS custom properties for a keyed gradient: spread into `style`. */
+export const gradVars = (key: string) => { const [a, b] = gradientFor(key); return { '--g1': a, '--g2': b } as Record<string, string>; };
 
 /** Local datetime-local input value for a Date */
 export const toLocalInput = (d: Date) => {

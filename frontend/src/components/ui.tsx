@@ -1,7 +1,7 @@
-import { useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
-import { colorFor, initials } from '../lib/format';
+import { colorFor, gradientFor, initials } from '../lib/format';
 
 export function Button({ variant, small, block, className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'secondary' | 'ghost' | 'danger' | 'joined'; small?: boolean; block?: boolean }) {
   return <button {...p} className={`btn ${variant ?? ''} ${small ? 'small' : ''} ${block ? 'block' : ''} ${className}`} />;
@@ -10,18 +10,56 @@ export function IconButton({ icon, label, badge, size = 18, ...p }: ButtonHTMLAt
   return <button type="button" {...p} className={`iconbtn ${p.className ?? ''}`} aria-label={label} title={label}><Icon name={icon} size={size} />{badge && <span className="badge dot" />}</button>;
 }
 
-/** People are circles; groups are rounded squares (like Notion workspaces/pages). Initials sit on a soft tint of the person's colour. */
-export function Avatar({ name, src, size = 32, square = false }: { name: string; src?: string | null; size?: number; square?: boolean }) {
+/** People: circles, initials on a soft tint of their colour. `ring` marks something unread. */
+export function Avatar({ name, src, size = 32, square = false, ring = false }: { name: string; src?: string | null; size?: number; square?: boolean; ring?: boolean }) {
   const c = colorFor(name);
   return (
-    <span className={`avatar ${square ? 'square' : ''}`} role="img" aria-label={name}
+    <span className={`avatar ${square ? 'square' : ''} ${ring ? 'ring' : ''}`} role="img" aria-label={name}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.42), color: c, backgroundColor: src ? 'var(--surface-2)' : `color-mix(in srgb, ${c} 18%, var(--bg))`, backgroundImage: src ? `url(${src})` : undefined }}>
       {!src && initials(name)}
     </span>
   );
 }
-export function GroupAvatar({ name, src, size = 32 }: { name: string; src?: string | null; size?: number }) {
-  return <Avatar name={name} src={src} size={size} square />;
+/** Groups: rounded squares filled with the group's own sunset gradient. */
+export function GroupAvatar({ name, src, size = 32, ring = false }: { name: string; src?: string | null; size?: number; ring?: boolean }) {
+  const [a, b] = gradientFor(name);
+  return (
+    <span className={`avatar square grad ${ring ? 'ring' : ''}`} role="img" aria-label={name}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.4), backgroundImage: src ? `url(${src})` : `linear-gradient(135deg, ${a}, ${b})` }}>
+      {!src && initials(name)}
+    </span>
+  );
+}
+
+/** Animated headcount ring: fills towards the minimum and turns lime once the event is on. */
+export function Ring({ value, max, size = 64, ok, onTile, children }: { value: number; max: number; size?: number; ok?: boolean; onTile?: boolean; children?: ReactNode }) {
+  const id = useId(); const stroke = Math.max(4, Math.round(size / 11)); const r = (size - stroke) / 2; const c = 2 * Math.PI * r;
+  const target = Math.min(1, value / Math.max(1, max));
+  const [shown, setShown] = useState(0);
+  useEffect(() => { const t = requestAnimationFrame(() => setShown(target)); return () => cancelAnimationFrame(t); }, [target]);
+  const color = ok ? 'var(--lime)' : onTile ? '#fff' : `url(#${id})`;
+  return (
+    <div className={`ring ${onTile ? 'on-tile' : ''}`} style={{ width: size, height: size }} role="img" aria-label={`${value} of ${max} needed`}>
+      <svg width={size} height={size} aria-hidden="true">
+        <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff5c7a" /><stop offset="1" stopColor="#7c5cff" /></linearGradient></defs>
+        <circle className="track" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} />
+        <circle className="bar" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" stroke={color} strokeDasharray={c} strokeDashoffset={c * (1 - shown)} />
+      </svg>
+      <div className="lbl" style={{ fontSize: Math.round(size * 0.3) }}>{children}</div>
+    </div>
+  );
+}
+
+/** Counts up to `n` (jumps straight there under reduced motion). */
+export function useCountUp(n: number, ms = 700) {
+  const [v, setV] = useState(n); const from = useRef(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(n); from.current = n; return; }
+    const start = performance.now(), a = from.current; let raf = 0;
+    const tick = (t: number) => { const k = Math.min(1, (t - start) / ms); setV(Math.round(a + (n - a) * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick); else from.current = n; };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [n, ms]);
+  return v;
 }
 
 export function Badge({ n }: { n: number }) { return n > 0 ? <span className="badge" aria-label={`${n} unread`}>{n > 99 ? '99+' : n}</span> : null; }
@@ -129,8 +167,8 @@ export function SectionTitle({ id, children, right }: { id?: string; children: R
   return <h2 id={id} className="section-title"><span className="grow">{children}</span>{right}</h2>;
 }
 
-/** Month + day block used to anchor events in lists. */
-export function DateBox({ iso }: { iso: string }) {
+/** Month + day block used to anchor events. `grad` fills it with the event's gradient (pass gradVars on a parent). */
+export function DateBox({ iso, grad = false }: { iso: string; grad?: boolean }) {
   const d = new Date(iso);
-  return <span className="datebox" aria-hidden="true"><span className="m">{d.toLocaleDateString(undefined, { month: 'short' })}</span><span className="d">{d.getDate()}</span></span>;
+  return <span className={`datebox ${grad ? 'grad' : ''}`} aria-hidden="true"><span className="m">{d.toLocaleDateString(undefined, { month: 'short' })}</span><span className="d">{d.getDate()}</span></span>;
 }

@@ -6,14 +6,15 @@ import { useAuth } from '../lib/auth';
 import { useEvent, useGroups } from '../lib/queries';
 import { useNow } from '../lib/hooks';
 import { hasEnded, isGone } from '../lib/lifecycle';
-import { plural, relative, toLocalInput, when } from '../lib/format';
+import { gradVars, plural, relative, toLocalInput, when } from '../lib/format';
 import { errorText, useToast } from '../lib/toast';
 import { ApiError } from '../api';
 import { Icon } from '../components/Icon';
-import { Avatar, Button, Empty, ErrorState, Field, Loading, PageHead, SectionTitle, Sheet, Stepper, Tag, TextArea, TextInput, TopBar, Toggle } from '../components/ui';
+import { Avatar, Button, Empty, ErrorState, Field, Loading, PageHead, Ring, SectionTitle, Sheet, Stepper, Tag, TextArea, TextInput, TopBar, Toggle, useCountUp } from '../components/ui';
 import { LocationPicker } from '../components/LocationPicker';
 import { MapView, mapsLink } from '../components/MapView';
 import { JoinButton } from '../components/EventBits';
+import { DateBox } from '../components/ui';
 import { TaskItem } from '../components/TaskRow';
 import { RegisteredOnly } from './Groups';
 
@@ -84,6 +85,7 @@ export function EventPage() {
   const { id = '' } = useParams(); const { me } = useAuth(); const q = useEvent(id); const groups = useGroups(); const now = useNow();
   const qc = useQueryClient(); const toast = useToast(); const nav = useNavigate();
   const [newTask, setNewTask] = useState(''); const [confirm, setConfirm] = useState(false);
+  const count = useCountUp(q.data?.goingCount ?? 0);
   const add = useMutation({ mutationFn: (t: string) => api.events.addTask(id, t), onSuccess: () => { setNewTask(''); qc.invalidateQueries({ queryKey: ['event', id] }); }, onError: (e) => toast(errorText(e), 'error') });
   const cancel = useMutation({ mutationFn: () => api.events.cancel(id), onSuccess: (d) => { qc.setQueryData(['event', id], d); for (const k of ['events', 'pinned', 'tasks']) qc.invalidateQueries({ queryKey: [k] }); setConfirm(false); toast('Event cancelled'); }, onError: (e) => toast(errorText(e), 'error') });
 
@@ -101,7 +103,10 @@ export function EventPage() {
   return (
     <>
       <TopBar title={e.name} subtitle={when(e.startsAt)} />
-      <div className="page"><div className="container">
+      <div className="page">
+      <div className="cover" style={gradVars(e.id)} aria-hidden="true" />
+      <div className="container">
+        <div className="cover-overlap"><DateBox iso={e.startsAt} /></div>
         <PageHead title={e.name} actions={!locked ? <JoinButton event={e} small={false} /> : undefined} />
         {cancelled && <div className="banner danger" role="alert" style={{ marginBottom: 16 }}><Icon name="close" size={18} />This event has been cancelled.</div>}
         {ended && !cancelled && <div className="banner" style={{ marginBottom: 16 }}><Icon name="clock" size={18} />This event has ended. It will disappear shortly.</div>}
@@ -111,7 +116,7 @@ export function EventPage() {
           {e.location && <><dt><Icon name="pin" size={16} />Location</dt><dd><span>{e.location.name ?? 'Location'}{e.location.address && <span className="muted"> · {e.location.address}</span>}</span></dd></>}
           <dt><Icon name="user" size={16} />Organiser</dt><dd><Avatar name={e.creator.displayName} size={20} />{isMe ? 'You' : e.creator.displayName}</dd>
           {groupNames.length > 0 && <><dt><Icon name="users" size={16} />Groups</dt><dd>{groupNames.map((g) => <Link key={g.id} to={`/groups/${g.id}`} className="tag">{g.name}</Link>)}</dd></>}
-          <dt><Icon name="check" size={16} />Going</dt><dd><span className="strong">{e.goingCount}</span><span className="muted">of {e.minParticipants} needed{e.maxParticipants ? ` · max ${e.maxParticipants}` : ''}</span>{e.full && <Tag>Full</Tag>}</dd>
+          <dt><Icon name="check" size={16} />Going</dt><dd><Ring value={e.goingCount} max={Math.max(1, e.minParticipants)} size={28} ok={e.minimumMet} /><span className="strong" aria-label={`${e.goingCount} going`}>{count}</span><span className="muted">of {e.minParticipants} needed{e.maxParticipants ? ` · max ${e.maxParticipants}` : ''}</span>{e.minimumMet && <Tag tone="ok">On</Tag>}{e.full && <Tag>Full</Tag>}</dd>
           {tc.total > 0 && <><dt><Icon name="tasks" size={16} />Tasks</dt><dd>{tc.completed} of {tc.total} done</dd></>}
         </dl>
 

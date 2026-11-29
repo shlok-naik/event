@@ -6,7 +6,7 @@ import { isUpcoming } from '../lib/lifecycle';
 import { plural, relative, when } from '../lib/format';
 import { Avatar, DateBox, Empty, ErrorState, Loading, PageHead, SectionTitle, Tag, TopBar } from '../components/ui';
 import { CreateMenu, GroupList } from '../components/Shell';
-import { EventCard, JoinButton } from '../components/EventBits';
+import { EventCard, JoinButton, NextUpTile } from '../components/EventBits';
 import { TaskRow } from '../components/TaskRow';
 import { Icon } from '../components/Icon';
 
@@ -31,7 +31,7 @@ export function Home() {
   const events = useEvents(); const tasks = useMyTasks();
   const now = useNow();
   const allUpcoming = (events.data ?? []).filter((e) => isUpcoming(e, now));
-  const upcoming = allUpcoming.slice(0, 8);
+  const [next, ...rest] = allUpcoming;
   const liveIds = new Set(allUpcoming.map((e) => e.id));
   // tasks of events that have ended disappear with them
   const open = (tasks.data ?? []).filter((t) => (events.data ? liveIds.has(t.event.id) : true) && t.event.status === 'active');
@@ -45,8 +45,11 @@ export function Home() {
         <section className="section" aria-labelledby="up">
           <SectionTitle id="up" right={allUpcoming.length > 0 && <Link to="/events">View all</Link>}>Upcoming events</SectionTitle>
           {events.isLoading ? <Loading rows={2} /> : events.isError ? <ErrorState error={events.error} onRetry={() => events.refetch()} /> :
-            upcoming.length === 0 ? <p className="muted small">No upcoming events. {isUser ? 'Use New to plan one.' : 'Events from your groups will show up here.'}</p> :
-            <div className="evscroll">{upcoming.map((e) => <EventCard key={e.id} event={e} />)}</div>}
+            !next ? <p className="muted small">No upcoming events. {isUser ? 'Use New to plan one.' : 'Events from your groups will show up here.'}</p> :
+            <>
+              <NextUpTile event={next} />
+              {rest.length > 0 && <div className="evscroll" style={{ marginTop: 12 }}>{rest.slice(0, 8).map((e) => <EventCard key={e.id} event={e} />)}</div>}
+            </>}
         </section>
 
         <section className="section" aria-labelledby="tk">

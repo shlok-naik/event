@@ -18,7 +18,8 @@ export type RealtimeEvent =
   | { type: 'group.changed'; groupId: string }
   | { type: 'group.removed'; groupId: string };
 
-export interface CreateGroupInput { name: string; location: Location | null; image: File | null; emails: string[] }
+export interface CreateGroupInput { name: string; location: Location | null; image: File | null; emails?: string[] }
+export interface InviteLinkPreview { groupName: string; groupImageUrl: string | null; memberCount: number; alreadyMember: boolean }
 export interface CreateEventInput {
   name: string; description: string; location: Location | null; startsAt: string; endsAt?: string | null;
   minParticipants: number; maxParticipants: number | null; groupIds: string[]; tasks: { title: string }[];
@@ -31,8 +32,8 @@ export interface Api {
     login(i: { email: string; password: string }): Promise<AuthResponse>;
     logout(): Promise<void>;
     me(): Promise<Me>;
-    /** Guests keep their invited email; only password + name are sent. */
-    upgrade(i: { password: string; displayName: string }): Promise<AuthResponse>;
+    /** Guests invited by email keep that email; guests who joined by link must give one. */
+    upgrade(i: { password: string; displayName: string; email?: string }): Promise<AuthResponse>;
     /** Exchange the one-time token from a guest sign-in email. */
     guestSession(token: string): Promise<AuthResponse>;
     /** Email a returning guest a one-time sign-in link (always succeeds, to avoid revealing who is a guest). */
@@ -41,6 +42,9 @@ export interface Api {
   invitations: {
     preview(token: string): Promise<InvitationPreview>;
     accept(token: string, displayName?: string): Promise<{ group: Group; auth?: AuthResponse }>;
+    /** Shareable group links (/g/<code>). */
+    previewLink(code: string): Promise<InviteLinkPreview>;
+    joinLink(code: string, displayName?: string): Promise<{ groupId: string; auth?: AuthResponse }>;
   };
   groups: {
     list(): Promise<Group[]>;
@@ -49,6 +53,9 @@ export interface Api {
     members(id: string): Promise<GroupMember[]>;
     locations(): Promise<GroupLocation[]>;
     invite(id: string, emails: string[]): Promise<{ email: string; result: string }[]>;
+    /** The group's shareable link code; resetting makes the old link stop working. */
+    inviteLink(id: string): Promise<string>;
+    resetInviteLink(id: string): Promise<string>;
     leave(groupId: string, myId: string): Promise<void>;
     messages(id: string, before?: number): Promise<{ messages: Message[]; hasMore: boolean }>;
     send(id: string, body: string): Promise<Message>;

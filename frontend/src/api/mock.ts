@@ -43,6 +43,7 @@ export function createMockApi(): Api {
   const notifs = new Map<string, (Notification)[]>();
   const prefs = new Map<string, NotificationPreferences>();
   const invites = new Map<string, { groupId: string; email: string; by: string }>();
+  const links = new Map<string, string>();   // shareable link code -> group id
   let msgSeq = 100;
   let me: string | null = null;
   const handlers = new Set<(m: RealtimeEvent) => void>();
@@ -130,11 +131,12 @@ export function createMockApi(): Api {
       for (const [k, v] of d.groups) groups.set(k, v); for (const [k, v] of d.events) events.set(k, v);
       msgs.push(...d.msgs); for (const [k, v] of d.notifs) notifs.set(k, v); for (const [k, v] of d.prefs) prefs.set(k, v);
       for (const [k, v] of d.invites) invites.set(k, v);
+      for (const [k, v] of d.links ?? []) links.set(k, v);
       msgSeq = d.msgSeq; restored = true;
     }
   } catch { /* corrupted -> reseed */ }
   const save = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ users, sessions, groups, events, msgs, notifs, prefs, invites, msgSeq }, replacer)); } catch { /* quota/private mode */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ users, sessions, groups, events, msgs, notifs, prefs, invites, links, msgSeq }, replacer)); } catch { /* quota/private mode */ }
   };
 
   /* ---------- seed data ---------- */
@@ -191,6 +193,7 @@ export function createMockApi(): Api {
   ]);
   void boulder;
   invites.set('guest-demo', { groupId: 'g-hike', email: 'friend@example.com', by: bob });
+  links.set('demo-hikers', 'g-hike');
   invites.set('login-demo', { groupId: 'g-climb', email: 'dan@example.com', by: alice });
 
   }
@@ -224,7 +227,8 @@ export function createMockApi(): Api {
       async upgrade(i) {
         await sleep(); const u = authed();
         if (u.kind !== 'guest') throw new ApiError(409, 'not_a_guest', 'Only guest accounts can be upgraded');
-        Object.assign(u, { kind: 'user', password: i.password, displayName: i.displayName });   // same id => data kept
+        if (!u.email && !i.email) throw new ApiError(400, 'email_required', 'Add an email address to create your account');
+        Object.assign(u, { kind: 'user', password: i.password, displayName: i.displayName, email: u.email ?? i.email });   // same id => data kept
         return { token: [...sessions].find(([, v]) => v === u.id)![0], expiresAt: iso(Date.now() + 30 * 24 * H), me: toMe(u) };
       },
     },
@@ -249,6 +253,25 @@ export function createMockApi(): Api {
         }
         return { group: groupDto(g, me!), ...(auth ? { auth } : {}) };
       },
+      async previewLink(code) {
+        await sleep(); const gid = links.get(code);
+        if (!gid) throw new ApiError(404, 'invalid_link', 'This invite link is invalid or has been reset');
+        const g = groups.get(gid)!;
+        return { groupName: g.name, groupImageUrl: g.imageUrl, memberCount: g.members.size, alreadyMember: !!me && g.members.has(me) };
+      },
+      async joinLink(code, displayName) {
+        await sleep(); const gid = links.get(code);
+        if (!gid) throw new ApiError(404, 'invalid_link', 'This invite link is invalid or has been reset');
+        if (!me && !displayName) throw new ApiError(400, 'name_required', 'Tell the group your name to join');
+        let auth: AuthResponse | undefined;
+        if (!me) { const id = mkUser({ kind: 'guest', email: null, displayName: displayName! }); auth = authResp(users.get(id)!); }
+        const g = groups.get(gid)!;
+        if (!g.members.has(me!)) {
+          g.members.set(me!, { role: 'member', lastRead: 0, joinedAt: iso(Date.now()) });
+          const m = postMsg(g.id, null, 'system', `${users.get(me!)!.displayName} joined the group`); g.members.get(me!)!.lastRead = m.id;
+        }
+        return { groupId: gid, ...(auth ? { auth } : {}) };
+      },
     },
     groups: {
       async list() { await sleep(); const u = authed(); return [...groups.values()].filter((g) => g.members.has(u.id)).map((g) => groupDto(g, u.id)).sort((a, b) => (b.lastMessage?.createdAt ?? '').localeCompare(a.lastMessage?.createdAt ?? '')); },
@@ -258,7 +281,7 @@ export function createMockApi(): Api {
         if (u.kind !== 'user') throw new ApiError(403, 'forbidden', 'A registered account is required for this action');
         const id = `g-${uid()}`; const g = mkGroup(id, i.name, u.id, [], i.location, 0);
         g.imageUrl = i.image ? URL.createObjectURL(i.image) : null;
-        for (const email of i.emails) invites.set(`tok-${uid()}`, { groupId: id, email, by: u.id });
+        for (const email of i.emails ?? []) invites.set(`tok-${uid()}`, { groupId: id, email, by: u.id });
         return groupDto(g, u.id);
       },
       async members(id) {
@@ -271,6 +294,19 @@ export function createMockApi(): Api {
         if (mine.role === 'member') throw new ApiError(403, 'forbidden', 'Group admin rights required');
         for (const e of emails) invites.set(`tok-${uid()}`, { groupId: id, email: e, by: me! });
         return emails.map((email) => ({ email, result: 'sent' }));
+      },
+      async inviteLink(id) {
+        await sleep(80); needMember(id);
+        if (authed().kind !== 'user') throw new ApiError(403, 'registration_required', 'This action requires a registered account');
+        const found = [...links].find(([, g]) => g === id);
+        if (found) return found[0];
+        const code = `link-${uid()}`; links.set(code, id); return code;
+      },
+      async resetInviteLink(id) {
+        await sleep(); const g = needMember(id);
+        if (g.members.get(authed().id)!.role === 'member') throw new ApiError(403, 'forbidden', 'Only group owners and admins can do this');
+        for (const [k, v] of links) if (v === id) links.delete(k);
+        const code = `link-${uid()}`; links.set(code, id); return code;
       },
       async leave(groupId, myId) {
         await sleep(); const g = needMember(groupId);
