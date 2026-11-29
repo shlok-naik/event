@@ -3,10 +3,14 @@
 Secrets (API keys, SMTP passwords) are only ever read from the environment and are
 never returned by any endpoint or written to logs.
 """
+import logging
+import os
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+log = logging.getLogger("event.config")
 
 
 class Settings(BaseSettings):
@@ -55,6 +59,30 @@ class Settings(BaseSettings):
     # Uploads
     media_dir: str = "media"
     max_image_bytes: int = 2 * 1024 * 1024
+
+    # Public path prefix the API is served under (Vercel forwards /api/... unchanged).
+    # Requests are accepted both with and without it, so local dev keeps working.
+    api_prefix: str = "/api"
+    # Shared secret for the scheduled-jobs endpoint (Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`).
+    cron_secret: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _platform_defaults(self):
+        # Hosted Postgres URLs often use the postgres:// scheme; SQLAlchemy + psycopg 3 needs this one.
+        for prefix in ("postgres://", "postgresql://"):
+            if self.database_url.startswith(prefix):
+                self.database_url = "postgresql+psycopg://" + self.database_url[len(prefix):]
+        if os.getenv("VERCEL"):
+            # Serverless: the deployment directory is not a place to keep data, and nothing runs
+            # between requests. Jobs run via the cron endpoint; deliveries happen inline.
+            self.scheduler_enabled = False
+            self.push_async = False
+            if self.media_dir == "media":
+                self.media_dir = "/tmp/media"
+            if self.database_url.startswith("sqlite:///./"):
+                self.database_url = "sqlite:////tmp/event.db"
+                log.warning("DATABASE_URL is not set: using a temporary SQLite file in /tmp. Data will be lost; set DATABASE_URL to a Postgres database.")
+        return self
 
 
 @lru_cache

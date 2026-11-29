@@ -1,6 +1,7 @@
 """FastAPI application factory. Run with ``uvicorn app.main:app --reload``."""
 import asyncio
 import contextlib
+import hmac
 import logging
 from pathlib import Path
 
@@ -12,10 +13,10 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
 from app.db import Database
-from app.errors import AppError, RateLimited
+from app.errors import AppError, NotFound, RateLimited, Unauthorized
 from app.ratelimit import client_ip, limiter
 from app.routers import auth, events, groups, locations, notifications, ws
-from app.scheduler import run_forever
+from app.scheduler import run_forever, run_jobs_once
 from app.services.maps import MapsClient
 from app.services.runtime import configure
 
@@ -24,6 +25,30 @@ logging.basicConfig(level=logging.INFO)
 # parameter, so that would write the Google Maps key into the server log.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+
+class StripPrefix:
+    """ASGI middleware: serve the API under a path prefix as well as at the root.
+
+    Vercel routes `/api/(.*)` to this service with the original path (`/api/groups`), while
+    the Vite dev proxy strips it (`/groups`). Removing the prefix here makes both work for
+    HTTP and WebSocket requests without duplicating every route.
+    """
+
+    def __init__(self, app, prefix: str):
+        self.app = app
+        self.prefix = prefix.rstrip("/")
+
+    async def __call__(self, scope, receive, send):
+        if self.prefix and scope["type"] in ("http", "websocket"):
+            path = scope.get("path", "")
+            if path == self.prefix or path.startswith(self.prefix + "/"):
+                scope = dict(scope)
+                scope["path"] = path[len(self.prefix):] or "/"
+                raw = scope.get("raw_path")
+                if raw and raw.startswith(self.prefix.encode()):
+                    scope["raw_path"] = raw[len(self.prefix):] or b"/"
+        await self.app(scope, receive, send)
 
 
 def create_app(settings: Settings | None = None, database: Database | None = None, maps: MapsClient | None = None) -> FastAPI:
@@ -85,8 +110,26 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
         app.include_router(r)
 
     media = Path(settings.media_dir)
-    media.mkdir(parents=True, exist_ok=True)
-    app.mount("/media", StaticFiles(directory=media), name="media")
+    try:
+        media.mkdir(parents=True, exist_ok=True)
+        app.mount("/media", StaticFiles(directory=media), name="media")
+    except OSError as exc:  # read-only filesystem: run without uploads rather than crash
+        logging.getLogger("event").warning("Media directory %s is not writable (%s); image uploads are disabled", media, exc)
+
+    @app.get("/internal/cron", tags=["meta"], include_in_schema=False)
+    async def cron(request: Request):
+        """Run scheduled jobs once: delete past events, smart + due reminders, push outbox.
+        Called by Vercel Cron (or any scheduler) with `Authorization: Bearer <CRON_SECRET>`."""
+        if not settings.cron_secret:
+            raise NotFound("Not found")
+        given = request.headers.get("authorization", "")
+        if not hmac.compare_digest(given, f"Bearer {settings.cron_secret.get_secret_value()}"):
+            raise Unauthorized("Invalid cron secret")
+        from starlette.concurrency import run_in_threadpool
+
+        return await run_in_threadpool(run_jobs_once, database)
+
+    app.add_middleware(StripPrefix, prefix=settings.api_prefix)
 
     @app.get("/health", tags=["meta"])
     def health():
