@@ -8,6 +8,7 @@ import { CreateMenu, GroupList } from '../components/Shell';
 import { EventCard, NextUpTile } from '../components/EventBits';
 import { TaskRow } from '../components/TaskRow';
 import { Icon } from '../components/Icon';
+import { ThemeButton } from '../lib/theme';
 
 export function Home() {
   const { me, isGuest } = useAuth();
@@ -23,6 +24,7 @@ export function Home() {
     <>
       <header className="hero">
         <div className="row"><div className="grow"><div className="eyebrow">Hi {first} 👋</div><h1>What's the <span className="gradtext">plan?</span></h1></div>
+          <span className="mobile-only"><ThemeButton /></span>
           <Link to="/me" className="iconbtn" style={{ width: 48, height: 48 }} aria-label="Profile"><Avatar name={me?.displayName ?? '?'} size={44} ring /></Link></div>
       </header>
       <div className="page">

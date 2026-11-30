@@ -5,6 +5,7 @@ import { useGroups, useNotifications } from '../lib/queries';
 import { listStamp } from '../lib/format';
 import type { Group } from '../api';
 import { Icon } from './Icon';
+import { ThemeButton } from '../lib/theme';
 import { Avatar, Badge, Empty, ErrorState, GroupAvatar, IconButton, Loading, Sheet } from './ui';
 
 const TOP = ['/', '/map', '/tasks', '/notifications', '/me', '/integrations'];
@@ -86,6 +87,7 @@ export function Shell() {
               <Icon name={n.icon} />{badge(n.to) > 0 && <span className="badge dot" style={{ borderColor: 'var(--surface-2)' }} />}
             </NavLink>
           ))}
+          <ThemeButton />
           <CreateMenu />
         </div>
         <div className="list"><GroupList /></div>

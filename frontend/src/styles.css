@@ -17,8 +17,19 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
   color-scheme: dark;
 }
+/* Light theme: opt-in via data-theme="light", or follows the OS when data-theme="auto". Dark is the default. */
+:root[data-theme="light"] {
+    --bg: #fff8f3; --surface: #ffffff; --surface-2: #f6eefc; --surface-3: #ebe0f7;
+    --line: rgb(40 20 90 / .09); --line-strong: rgb(40 20 90 / .18);
+    --text: #1b1533; --text-2: #5b5278; --text-3: #7d749b;
+    --brand-text: #c61f4d; --brand-soft: rgb(229 48 95 / .09); --lime: #b6e11d;
+    --ok: #3f6b00; --ok-bg: rgb(130 190 20 / .18); --warn: #9a5b00; --warn-bg: rgb(255 184 77 / .22); --danger: #c62828; --danger-bg: rgb(229 57 53 / .1);
+    --glass: rgb(255 255 255 / .78); --shadow: 0 10px 30px rgb(60 30 120 / .14); --shadow-sm: 0 2px 10px rgb(60 30 120 / .1);
+    color-scheme: light;
+}
+:root[data-theme="light"] .gradtext { background-image: linear-gradient(90deg, #e5305f, #6a3df5); }
 @media (prefers-color-scheme: light) {
-  :root {
+  :root[data-theme="auto"] {
     --bg: #fff8f3; --surface: #ffffff; --surface-2: #f6eefc; --surface-3: #ebe0f7;
     --line: rgb(40 20 90 / .09); --line-strong: rgb(40 20 90 / .18);
     --text: #1b1533; --text-2: #5b5278; --text-3: #7d749b;
@@ -27,7 +38,7 @@
     --glass: rgb(255 255 255 / .78); --shadow: 0 10px 30px rgb(60 30 120 / .14); --shadow-sm: 0 2px 10px rgb(60 30 120 / .1);
     color-scheme: light;
   }
-  .gradtext { background-image: linear-gradient(90deg, #e5305f, #6a3df5); }
+  :root[data-theme="auto"] .gradtext { background-image: linear-gradient(90deg, #e5305f, #6a3df5); }
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
