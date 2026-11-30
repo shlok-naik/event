@@ -6,6 +6,7 @@ const P: Record<string, string> = {
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', calendar: 'M4 7h16v13H4V7zM4 11h16M8 4v4M16 4v4', tasks: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4', mail: 'M3 6h18v12H3V6zM3 7l9 6 9-6', gift: 'M4 11h16v9H4v-9zM3 8h18v3H3V8zM12 8v12M12 8c-3 0-4-4-1-4s1 4 1 4zm0 0c3 0 4-4 1-4s-1 4-1 4z',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4', moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z',
   chat: 'M4 5h16v11H9l-5 4V5z', locate: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3', sync: 'M20 11a8 8 0 00-14-4M4 4v4h4M4 13a8 8 0 0014 4M20 20v-4h-4',
 };
 export function Icon({ name, size = 24, fill = false }: { name: keyof typeof P | string; size?: number; fill?: boolean }) {

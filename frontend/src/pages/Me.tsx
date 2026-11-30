@@ -8,6 +8,7 @@ import { useNow } from '../lib/hooks';
 import { errorText, useToast } from '../lib/toast';
 import { listStamp, relative, when } from '../lib/format';
 import { Icon } from '../components/Icon';
+import { ThemePicker } from '../lib/theme';
 import { TaskRow } from '../components/TaskRow';
 import { Avatar, Button, Empty, ErrorState, Field, Loading, Tag, TextInput, Toggle, TopBar } from '../components/ui';
 import { useNavigate } from 'react-router-dom';
@@ -154,6 +155,7 @@ export function Profile() {
             <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</Button>
           </form>
         )}
+        <div className="card stack" style={{ gap: 10 }}><div className="label">APPEARANCE</div><ThemePicker /></div>
         <div className="list card" style={{ padding: 0, overflow: 'hidden' }}>
           <Link className="item" to="/notifications"><Icon name="bell" /><span className="grow">Notifications & smart reminders</span><Icon name="chevron" size={18} /></Link>
           <Link className="item" to="/integrations"><Icon name="sync" /><span className="grow">Calendar, to-dos & messaging</span><Tag>Preview</Tag><Icon name="chevron" size={18} /></Link>
