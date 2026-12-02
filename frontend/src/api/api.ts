@@ -87,6 +87,11 @@ export interface Api {
     setPrefs(p: Partial<NotificationPreferences>): Promise<NotificationPreferences>;
   };
   maps: { search(q: string): Promise<PlaceResult[]> };
+  /** Web Push registration. Optional: the backend endpoint (`POST /devices`) is proposed in notification-service/README.md ("Backend contract for push"). */
+  devices?: {
+    register(sub: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<void>;
+    unregister(endpoint: string): Promise<void>;
+  };
   /** Realtime: handler receives server pushes while connected. Returns an unsubscribe fn. */
   realtime: { connect(token: string, handler: (m: RealtimeEvent) => void): () => void };
   /** Mock only: re-associates the current user with a stored token after a reload. */

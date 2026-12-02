@@ -1,0 +1,14 @@
+{
+  "name": "event-notification-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "vapid": "node scripts/gen-vapid.js",
+    "send-test": "node --env-file-if-exists=.env scripts/send-test.js",
+    "test": "node --test test/handle.test.js"
+  },
+  "dependencies": { "web-push": "^3.6.7" }
+}

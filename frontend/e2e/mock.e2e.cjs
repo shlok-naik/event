@@ -98,19 +98,16 @@ const step = async (name, fn) => { try { await fn(); console.log('  ✓', name);
       await m.getByTestId('event-message').filter({ hasText: 'Board game night' }).waitFor();
     }
   });
-  await step('group creation with multiple emails + location', async () => {
+  await step('group creation with location lands on info with an invite link', async () => {
     await m.goto(BASE + '/groups/new');
     await m.getByLabel('Group name').fill('Hike gang');
     await m.getByLabel('Where is the group based?').fill('Heath'); await m.getByRole('option', { name: /Hampstead Heath/ }).click();
-    await m.getByLabel(/Invite people by email/).fill('a@x.io, b@x.io not-an-email');
-    await m.getByLabel(/Invite people by email/).press('Enter');
-    await m.getByText('"not-an-email" is not a valid email').waitFor();
-    await m.getByRole('button', { name: 'Create group & invite 2' }).click();
-    await m.getByText('This is the start of the conversation').waitFor();
+    await m.getByRole('button', { name: 'Create group', exact: true }).click();
+    await m.getByRole('heading', { name: 'Invite people' }).waitFor(); await m.getByLabel('Invite link', { exact: true }).first().waitFor();
   });
-  await step('group info: members, map, invite', async () => {
-    await m.getByRole('button', { name: 'Group info' }).click(); await m.getByTestId('member').first().waitFor();
-    await m.getByRole('region', { name: 'Group location' }).waitFor(); await m.getByRole('region', { name: 'Group map' }).waitFor(); await m.getByText('Invite more people').waitFor();
+  await step('group info: members, map, invite link', async () => {
+    await m.getByTestId('member').first().waitFor();
+    await m.getByRole('region', { name: 'Group location' }).waitFor(); await m.getByRole('region', { name: 'Group map' }).waitFor();
   });
   await step('map page lists authorised groups', async () => {
     await m.goto(BASE + '/map'); await m.getByRole('region', { name: /Map of your groups/ }).waitFor();
