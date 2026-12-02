@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "e2e": "node e2e/mock.e2e.cjs && node e2e/guest.e2e.cjs"
+    "e2e": "node e2e/sw.test.cjs && node e2e/mock.e2e.cjs && node e2e/guest.e2e.cjs && node e2e/push.e2e.cjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.59.0",

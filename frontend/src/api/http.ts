@@ -183,6 +183,10 @@ export const httpApi: Api = {
       return (await get<any[]>(`/locations/search?q=${encodeURIComponent(q)}`)).filter((p) => p.latitude != null).map((p) => ({ placeId: p.place_id, name: p.name, address: p.address, lat: p.latitude, lng: p.longitude }));
     },
   },
+  devices: {
+    register: async (sub) => { await post('/devices', { endpoint: sub.endpoint, keys: sub.keys, platform: 'web' }); },
+    unregister: async (endpoint) => { await call('DELETE', `/devices?endpoint=${encodeURIComponent(endpoint)}`); },
+  },
   realtime: {
     connect(tok, handler) {
       let ws: WebSocket | null = null; let closed = false; let retry = 1000;

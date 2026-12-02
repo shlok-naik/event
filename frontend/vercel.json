@@ -1,0 +1,1 @@
+{ "rewrites": [{ "source": "/((?!sw\\.js|icon\\.svg|assets/).*)", "destination": "/index.html" }] }

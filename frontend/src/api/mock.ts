@@ -356,6 +356,7 @@ export function createMockApi(): Api {
     },
     maps: { async search(q) { await sleep(180); const s = q.toLowerCase(); return MOCK_PLACES.filter((p) => `${p.name} ${p.address}`.toLowerCase().includes(s)); } },
     realtime: { connect(_tok, h) { handlers.add(h); return () => { handlers.delete(h); }; } },
+    devices: { async register() { await sleep(); }, async unregister() { await sleep(); } },
     setToken(t) { me = t ? sessions.get(t) ?? null : null; },
   };
   for (const ns of ['auth', 'invitations', 'groups', 'events', 'tasks', 'notifications'] as const) {

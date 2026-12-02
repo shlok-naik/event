@@ -9,6 +9,7 @@ import { errorText, useToast } from '../lib/toast';
 import { listStamp, relative, when } from '../lib/format';
 import { Icon } from '../components/Icon';
 import { ThemePicker } from '../lib/theme';
+import { isIOS, usePush } from '../lib/push';
 import { TaskRow } from '../components/TaskRow';
 import { Avatar, Button, Empty, ErrorState, Field, Loading, Tag, TextInput, Toggle, TopBar } from '../components/ui';
 import { useNavigate } from 'react-router-dom';
@@ -89,6 +90,28 @@ const ROWS: { key: Exclude<keyof NotificationPreferences, 'reminderLeadHours'>; 
   { key: 'groupInvites', title: 'Group invitations', desc: 'When you’re invited to a group' },
 ];
 
+/** Turn on browser (Web Push) notifications for this device. */
+function PushCard() {
+  const { state, busy, enable, disable, test } = usePush(); const toast = useToast();
+  const on = async () => { try { const note = await enable(); if (note) toast(note); } catch (e) { toast(errorText(e), 'error'); } };
+  const text: Record<typeof state, string> = {
+    on: 'On for this browser. You\'ll get reminders even when the app is closed.',
+    off: 'Get reminders and event updates even when the app is closed.',
+    denied: 'Blocked in your browser settings. Allow notifications for this site, then come back.',
+    'needs-install': isIOS() ? 'On iPhone, add Gather to your Home Screen first (Share → Add to Home Screen), then open it from there.' : 'Add the app to your Home Screen first.',
+    unsupported: 'This browser does not support push notifications.',
+  };
+  return (
+    <div className="card stack" style={{ gap: 10 }}>
+      <div className="row"><Icon name="bell" /><div className="grow"><div className="strong">Browser notifications</div><div className="small muted">{text[state]}</div></div></div>
+      <div className="row">
+        {state === 'off' && <Button small disabled={busy} onClick={on}>{busy ? 'Enabling…' : 'Enable notifications'}</Button>}
+        {state === 'on' && <><Button small variant="secondary" onClick={() => test().catch((e) => toast(errorText(e), 'error'))}>Send a test</Button><Button small variant="ghost" disabled={busy} onClick={() => disable()}>Turn off</Button></>}
+      </div>
+    </div>
+  );
+}
+
 function Settings() {
   const q = usePrefs(); const qc = useQueryClient(); const toast = useToast();
   const m = useMutation({
@@ -102,6 +125,7 @@ function Settings() {
   const p = q.data!;
   return (
     <div className="stack">
+      <PushCard />
       <div className="card" style={{ padding: 0 }}>
         <div className="pref"><Icon name="bell" /><div className="grow"><div className="strong">Push notifications</div><div className="small muted">On your phone or browser</div></div><Toggle label="Push notifications" checked={p.pushEnabled} onChange={(v) => m.mutate({ pushEnabled: v })} /></div>
         <div className="pref" style={{ borderTop: '1px solid var(--line)' }}><Icon name="mail" /><div className="grow"><div className="strong">Email reminders</div><div className="small muted">Reminders and changes by email</div></div><Toggle label="Email reminders" checked={p.emailEnabled} onChange={(v) => m.mutate({ emailEnabled: v })} /></div>
