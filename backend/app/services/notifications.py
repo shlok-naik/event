@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import utcnow
 from app.models import Guest, Notification, NotificationKind, NotificationPreference, User, new_id
 from app.security import Principal
+from app.services import devices
 from app.services.delivery import actor_key
 from app.services.runtime import emit, rt
 
@@ -154,13 +155,19 @@ def flush_push_outbox(db: Session, limit: int = 500) -> int:
             pref = get_preferences(db, n.user_id, n.guest_id)
             ok = True
             if pref.push_enabled:
-                ok = runtime.push.send(
+                result = runtime.push.send(
                     {
                         "id": n.id,
                         "recipient": {"type": "user" if n.user_id else "guest", "id": n.user_id or n.guest_id},
                         **{k: v for k, v in serialize(n).items() if k != "id"},
+                        "devices": [
+                            {"endpoint": d.endpoint, "keys": {"p256dh": d.p256dh, "auth": d.auth}}
+                            for d in devices.for_recipient(db, n.user_id, n.guest_id)
+                        ],
                     }
                 )
+                ok = result.ok
+                devices.delete_endpoints(db, result.invalid_endpoints)
             if pref.email_enabled:
                 person = db.get(User, n.user_id) if n.user_id else db.get(Guest, n.guest_id)
                 if person is not None and person.email:

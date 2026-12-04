@@ -184,8 +184,8 @@ Events are sent only after the database transaction commits. Realtime runs in a 
 
 ## Notification API contract (for Kyrill)
 
-With `NOTIFICATION_BACKEND=webhook`, each notification is POSTed to `NOTIFICATION_WEBHOOK_URL`
-with `Authorization: Bearer $NOTIFICATION_API_KEY`:
+With `NOTIFICATION_BACKEND=webhook`, each notification is POSTed as JSON to `NOTIFICATION_WEBHOOK_URL`
+with `Authorization: Bearer $NOTIFICATION_API_KEY` (the notification-service's `NOTIFY_API_KEY`):
 
 ```json
 {
@@ -197,14 +197,32 @@ with `Authorization: Bearer $NOTIFICATION_API_KEY`:
   "data": {"event_id": "uuid"},
   "group_id": null,
   "event_id": "uuid",
-  "created_at": "2026-11-30T18:00:00Z",
-  "read_at": null
+  "created_at": "2026-11-30T18:00:00+00:00",
+  "read_at": null,
+  "devices": [{"endpoint": "https://fcm.googleapis.com/...", "keys": {"p256dh": "...", "auth": "..."}}]
 }
 ```
 
-Any 2xx response marks the notification as delivered. Failures are retried each scheduler tick for 24 hours.
-Pushes go only to recipients with `push_enabled`. If the notification service needs device tokens,
-we can add a `POST /devices` endpoint; tell us what format it expects.
+- Pushes go only to recipients with `push_enabled`. A recipient with no registered browsers gets no
+  request at all, and the notification is marked delivered.
+- Any 2xx marks the notification as delivered. Non-2xx or a timeout leaves it undelivered; it's
+  retried each scheduler tick for 24 hours (the service de-duplicates by `id`).
+- The response `{"ok", "delivered", "failed", "invalid_endpoints": [...]}` is read, and every
+  endpoint in `invalid_endpoints` is deleted from `push_devices`.
+
+## Push devices (browser Web Push subscriptions)
+
+Users and guests register the browser's `PushSubscription` so notifications reach it when the app is closed.
+
+| Method | Path | Notes |
+|---|---|---|
+| `POST` | `/devices` | Body `{endpoint, keys: {p256dh, auth}, platform: "web"}` (`subscription.toJSON()` works too) → `201 {ok:true}`. Upserts by `endpoint`: if another account registered this browser, it moves to the caller. `endpoint` must be `https://`; keys must be base64url. At most 10 browsers per person (`409 too_many_devices`). Rate limited: 20/hour per session. |
+| `DELETE` | `/devices?endpoint=<url-encoded>` | `204`. Deletes only the caller's own subscription. |
+| `GET` | `/devices` | The caller's browsers; `current: true` marks the one registered by this session. |
+
+- A guest who upgrades keeps their devices.
+- `POST /auth/logout` deletes the devices registered by that session, so a shared computer stops
+  getting the person's pushes. Devices registered from other sessions stay.
 
 ## Reminders
 

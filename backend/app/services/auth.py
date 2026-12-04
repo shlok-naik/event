@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db import utcnow
 from app.errors import BadRequest, Conflict, Unauthorized
-from app.models import ACTOR_MODELS, AuthSession, Guest, GuestMagicLink, User
+from app.models import ACTOR_MODELS, AuthSession, Guest, GuestMagicLink, PushDevice, User
 from app.security import (
     Principal,
     create_session,
@@ -19,6 +19,7 @@ from app.security import (
     revoke_sessions,
     verify_password_or_dummy,
 )
+from app.services import devices
 from app.services.runtime import rt
 
 
@@ -69,6 +70,8 @@ def login(db: Session, email: str, password: str) -> tuple[Principal, str]:
 def logout(db: Session, principal: Principal) -> None:
     if principal.session_id:
         db.execute(update(AuthSession).where(AuthSession.id == principal.session_id).values(revoked_at=utcnow()))
+        # A shared computer shouldn't keep getting this person's pushes after they log out.
+        devices.delete_for_session(db, principal.session_id)
         db.commit()
 
 
@@ -154,5 +157,10 @@ def upgrade_guest(db: Session, principal: Principal, password: str, display_name
     guest.upgraded_at = utcnow()
     revoke_sessions(db, guest_id=guest.id)
     token = create_session(db, user=user, ttl_days=rt().settings.user_session_ttl_days)
+    if principal.session_id:
+        # Devices were re-pointed above; this browser now signs in with the new session.
+        db.flush()
+        new_session_id = db.scalar(select(AuthSession.id).where(AuthSession.token_hash == hash_token(token)))
+        db.execute(update(PushDevice).where(PushDevice.auth_session_id == principal.session_id).values(auth_session_id=new_session_id))
     db.commit()
     return principal_from_user(user), token

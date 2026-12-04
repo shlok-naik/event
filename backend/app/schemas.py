@@ -399,3 +399,43 @@ class PlaceOut(BaseModel):
     address: str | None
     latitude: float | None
     longitude: float | None
+
+
+# --------------------------------------------------------------------------- push devices
+
+# Base64url without padding. A P-256 public key (65 bytes) is 87 chars; the auth secret (16 bytes) is 22.
+_B64URL = r"^[A-Za-z0-9_-]+={0,2}$"
+
+
+class PushKeysIn(StrictModel):
+    p256dh: str = Field(min_length=80, max_length=100, pattern=_B64URL)
+    auth: str = Field(min_length=16, max_length=44, pattern=_B64URL)
+
+
+class PushDeviceIn(StrictModel):
+    """A browser PushSubscription (``subscription.toJSON()``)."""
+
+    endpoint: str = Field(min_length=12, max_length=2000)
+    keys: PushKeysIn
+    platform: Literal["web"] = "web"
+    # PushSubscription.toJSON() also includes this; accepted and ignored.
+    expirationTime: int | None = None
+
+    @field_validator("endpoint")
+    @classmethod
+    def _https(cls, v: str) -> str:
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(v)
+        if parts.scheme != "https" or not parts.hostname or any(c.isspace() for c in v):
+            raise ValueError("endpoint must be an https:// URL")
+        return v
+
+
+class PushDeviceOut(ORMModel):
+    id: str
+    endpoint: str
+    platform: str
+    created_at: datetime
+    last_used_at: datetime
+    current: bool = False  # registered by the session making this request
