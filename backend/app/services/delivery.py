@@ -63,13 +63,46 @@ class EmailSender:
 # --------------------------------------------------------------------------- push API
 
 
+@dataclass
+class PushResult:
+    ok: bool
+    # Subscriptions the push service reported as gone (unsubscribed/expired): delete them.
+    invalid_endpoints: list[str] = field(default_factory=list)
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+
+def _invalid_endpoints(response: httpx.Response) -> list[str]:
+    try:
+        body = response.json()
+    except ValueError:
+        return []
+    found = body.get("invalid_endpoints") if isinstance(body, dict) else None
+    if not isinstance(found, list):
+        return []
+    return [e for e in found if isinstance(e, str)]
+
+
+def _redact(payload: dict) -> str:
+    """Log line for a push payload without the subscription secrets."""
+    safe = dict(payload)
+    if "devices" in safe:
+        safe["devices"] = len(safe["devices"])
+    return json.dumps(safe, default=str)
+
+
 class PushClient:
     """Client for the external notification API (owned by Kyrill).
 
     Payload contract (POST ``NOTIFICATION_WEBHOOK_URL``, header ``Authorization: Bearer <key>``)::
 
         {"id", "recipient": {"type": "user"|"guest", "id"}, "kind", "title", "body",
-         "data": {...}, "created_at"}
+         "data": {...}, "group_id", "event_id", "created_at", "read_at",
+         "devices": [{"endpoint", "keys": {"p256dh", "auth"}}]}
+
+    The service answers ``{"ok", "delivered", "failed", "invalid_endpoints": [...]}``; any
+    non-2xx or timeout counts as a failure and the notification is retried.
 
     See docs/API.md "Notification API contract".
     """
@@ -79,29 +112,36 @@ class PushClient:
         self.sent: list[dict] = []  # "memory" backend
         self._transport = transport
 
-    def send(self, payload: dict) -> bool:
+    def send(self, payload: dict) -> PushResult:
         backend = self.settings.notification_backend
         if backend == "memory":
             self.sent.append(payload)
-            return True
+            return PushResult(ok=True)
         if backend == "log":
-            log.info("PUSH %s", json.dumps(payload, default=str))
-            return True
+            log.info("PUSH %s", _redact(payload))
+            return PushResult(ok=True)
         if backend == "webhook":
             if not self.settings.notification_webhook_url:
                 log.warning("NOTIFICATION_WEBHOOK_URL not set; push skipped")
-                return False
-            headers = {}
+                return PushResult(ok=False)
+            if "devices" in payload and not payload["devices"]:
+                return PushResult(ok=True)  # nobody to push to: no request, but counts as delivered
+            headers = {"Content-Type": "application/json"}
             if self.settings.notification_api_key:
                 headers["Authorization"] = f"Bearer {self.settings.notification_api_key.get_secret_value()}"
             try:
                 with httpx.Client(timeout=5, transport=self._transport) as client:
-                    r = client.post(self.settings.notification_webhook_url, json=payload, headers=headers)
+                    # created_at/read_at are datetimes: serialise them ourselves (httpx's json= can't).
+                    r = client.post(
+                        self.settings.notification_webhook_url,
+                        content=json.dumps(payload, default=str),
+                        headers=headers,
+                    )
                     r.raise_for_status()
-                return True
             except httpx.HTTPError as exc:
                 log.warning("Push delivery failed: %s", exc)
-                return False
+                return PushResult(ok=False)
+            return PushResult(ok=True, invalid_endpoints=_invalid_endpoints(r))
         raise ValueError(f"Unknown NOTIFICATION_BACKEND {backend!r}")
 
 

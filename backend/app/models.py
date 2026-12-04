@@ -393,6 +393,24 @@ class NotificationPreference(ActorMixin, Base):
     reminder_lead_hours: Mapped[int] = mapped_column(Integer, default=24)
 
 
+class PushDevice(ActorMixin, Base):
+    """A browser's Web Push subscription. ``endpoint`` is unique: when the same browser signs in
+    as someone else, the row is re-pointed to them. ``auth_session_id`` remembers which session
+    registered it, so logging out of that session stops pushes to that browser."""
+
+    __tablename__ = "push_devices"
+    __table_args__ = (CheckConstraint(EXACTLY_ONE_ACTOR, name="ck_push_device_actor"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    platform: Mapped[str] = mapped_column(String(20), default="web")
+    auth_session_id: Mapped[str | None] = mapped_column(ForeignKey("auth_sessions.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_used_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Reminder(ActorMixin, Base):
     """A scheduled reminder for one recipient. ``dedupe_key`` stops the same reminder
     being created twice. Deleted with its event; cancelled when the event is cancelled."""
@@ -425,4 +443,5 @@ ACTOR_MODELS = [
     Notification,
     NotificationPreference,
     Reminder,
+    PushDevice,
 ]

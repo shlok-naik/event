@@ -15,7 +15,7 @@ from app.config import Settings, get_settings
 from app.db import Database
 from app.errors import AppError, NotFound, RateLimited, Unauthorized
 from app.ratelimit import client_ip, limiter
-from app.routers import auth, events, groups, locations, notifications, ws
+from app.routers import auth, devices, events, groups, locations, notifications, ws
 from app.scheduler import run_forever, run_jobs_once
 from app.services.maps import MapsClient
 from app.services.runtime import configure
@@ -106,7 +106,7 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
         details = [{"loc": list(e["loc"]), "message": e["msg"]} for e in exc.errors()]
         return JSONResponse({"error": {"code": "validation_error", "message": "Invalid request", "details": details}}, status_code=422)
 
-    for r in (auth.router, groups.router, events.router, notifications.router, locations.router, ws.router):
+    for r in (auth.router, groups.router, events.router, notifications.router, devices.router, locations.router, ws.router):
         app.include_router(r)
 
     media = Path(settings.media_dir)
